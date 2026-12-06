@@ -1,0 +1,17 @@
+# Python / uv
+.venv/
+__pycache__/
+*.pyc
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+
+# Local tooling caches
+/graft/
+.ignore
+
+# Generated voice samples
+samples/
+
+.DS_Store
