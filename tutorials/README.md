@@ -27,6 +27,8 @@ screen-tutor --record --author "Your Name"
 
 Read it over and adjust before sharing: you are the expert.
 
+The same recording also writes a Claude skill (`<name>/SKILL.md`) for an agent that can operate the app. Pass `--no-skill` if you only want the tutorial.
+
 ## Writing one
 
 A tutorial is a Markdown file ending in `.tutor.md`: a short header, an introduction, then one `##` section per step.

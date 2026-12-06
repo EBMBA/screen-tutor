@@ -86,6 +86,8 @@ def main() -> None:
                         help="record a demonstration and write a playable tutorial from it "
                              "(OUT: the *.tutor.md to write; default: named after its title)")
     parser.add_argument("--author", help="author name written in recorded tutorials")
+    parser.add_argument("--no-skill", action="store_true",
+                        help="with --record: write only the tutorial, not the Claude skill (SKILL.md)")
     parser.add_argument("--learn-icons", action="store_true",
                         help="learn the icon names of the frontmost app (hovers their tooltips)")
     args = parser.parse_args()

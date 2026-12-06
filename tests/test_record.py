@@ -39,3 +39,13 @@ def test_reply_cleaning():
     assert clean_reply("---\ntitle: Y\n---\n").endswith("\n")
     assert slug("Soft glow on highlights!") == "soft-glow-on-highlights"
     assert slug("???") == "tutorial"
+
+
+def test_skill_header_is_made_valid():
+    from screen_tutor.record import normalize_skill, skill_name
+
+    text = normalize_skill("---\nname: Switch Pages In Resolve!\ndescription: Moves between pages.\n---\n\n# X\n")
+    assert skill_name(text) == "switch-pages-in-resolve"
+    assert "name: switch-pages-in-resolve\n" in text
+    bare = normalize_skill("# Just a body\n", fallback="my-task")
+    assert bare.startswith("---\nname: my-task\n") and "# Just a body" in bare

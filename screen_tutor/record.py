@@ -281,7 +281,40 @@ def slug(title: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:60] or "tutorial"
 
 
-def write_tutorial(rec: Recording, model: str | None, language: str, author: str) -> str:
+SKILL_REQUEST = """Maintenant, à partir du même enregistrement, écris un skill Claude (un fichier SKILL.md) qui apprend
+à un agent capable de piloter cette app (par exemple par l'usage de l'ordinateur) à réaliser lui-même cette tâche.
+Format exact :
+
+---
+name: <identifiant en minuscules et tirets, 64 caractères au plus>
+description: <ce que fait le skill et quand l'utiliser, en une ou deux phrases>
+---
+
+# <titre>
+
+## When to use
+<quand ce skill s'applique>
+
+## Before you start
+<prérequis et état de départ de l'app>
+
+## Steps
+1. <action> : <contrôle exact (nom affiché, chemin de menu, raccourci)>. {verify} <résultat attendu avant de continuer>.
+
+## Pitfalls
+<pièges, d'après les commentaires du créateur et les erreurs visibles dans l'enregistrement>
+
+## Done when
+<l'état final qui prouve que la tâche est réussie>
+
+Règles : jamais de coordonnées d'écran ; préfère les raccourcis et les chemins de menu, plus robustes que les clics ;
+précise la version de l'app ; écris en {language}, titres de section compris ; n'invente rien que l'enregistrement
+ne montre pas. Réponds uniquement par le contenu du fichier, sans bloc de code ni commentaire autour."""
+
+
+def write_documents(rec: Recording, model: str | None, language: str, author: str,
+                    skill: bool = True) -> tuple[str, str | None]:
+    """The playable tutorial, then (same session, images sent once) the Claude skill."""
     from .brain import ClaudeSessionBrain
     from .manuals import CACHE
 
@@ -289,13 +322,37 @@ def write_tutorial(rec: Recording, model: str | None, language: str, author: str
     writer = ClaudeSessionBrain(model=model, timeout=600, max_turns=5, manuals=CACHE if CACHE.exists() else None,
                                 system_prompt=WRITER_PROMPT.replace("{language}", lang))
     content = build_message(rec, author, language)
+    on_tool = lambda name: print(f"[record] Claude checks the manual ({name})", flush=True)  # noqa: E731
     with writer._lock:
         writer._ensure_process()
         if writer._proc is None:
             raise RuntimeError("Claude could not start (run `claude` once to check you are signed in)")
-        answer = writer._send(content, _Raw(), on_tool=lambda name: print(f"[record] Claude checks the manual ({name})"))
+        tutorial = clean_reply(writer._send(content, _Raw(), on_tool=on_tool).text)
+        skill_text = None
+        if skill:
+            print("[record] tutorial written; Claude is writing the skill…", flush=True)
+            verify = "Vérifie :" if language == "fr" else "Check:"
+            request = [{"type": "text", "text": SKILL_REQUEST.replace("{language}", lang).replace("{verify}", verify)}]
+            skill_text = normalize_skill(clean_reply(writer._send(request, _Raw(), on_tool=on_tool).text))
     writer._stop_process()
-    return clean_reply(answer.text)
+    return tutorial, skill_text
+
+
+def skill_name(text: str) -> str:
+    m = re.search(r"^name:\s*(.+)$", text, re.MULTILINE)
+    return slug(m.group(1).strip().strip("\"'")) if m else ""
+
+
+def normalize_skill(text: str, fallback: str = "recorded-task") -> str:
+    """Makes sure the skill has a header with a valid name (lowercase and hyphens, 64 characters at most)."""
+    if not text.startswith("---"):
+        text = f"---\nname: {fallback}\ndescription: {fallback.replace('-', ' ')}\n---\n\n{text}"
+    name = skill_name(text) or fallback
+    if re.search(r"^name:.*$", text, re.MULTILINE):
+        text = re.sub(r"^name:.*$", f"name: {name}", text, count=1, flags=re.MULTILINE)
+    else:
+        text = text.replace("---\n", f"---\nname: {name}\n", 1)
+    return text
 
 
 def record_main(args) -> None:
@@ -444,7 +501,7 @@ def record_main(args) -> None:
             author = args.author or "Your Name"
             print(f"[record] {steps} actions, {sum(a.kind == 'note' for a in rec.actions)} comments; "
                   f"Claude is writing the tutorial (about a minute)…", flush=True)
-            text = write_tutorial(rec, args.model, args.language, author)
+            text, skill = write_documents(rec, args.model, args.language, author, skill=not args.no_skill)
             try:
                 tut = parse(text)
                 title, count = tut.title, len(tut.steps)
@@ -456,8 +513,18 @@ def record_main(args) -> None:
             (folder / "tutorial.tutor.md").write_text(text)
             for state in rec.states:  # full-resolution screenshots are only needed for the close-ups
                 state.full_path.unlink(missing_ok=True)
-            print(f"[record] wrote {out} ({count} steps). Recording kept in {folder}")
-            print(f"[record] play it: screen-tutor --tutorial \"{out}\"", flush=True)
+            print(f"[record] wrote the tutorial {out} ({count} steps)")
+            if skill:
+                name = skill_name(skill) or slug(title)
+                skill_dir = out.parent / name
+                skill_dir.mkdir(exist_ok=True)
+                (skill_dir / "SKILL.md").write_text(skill)
+                (folder / "skill").mkdir(exist_ok=True)
+                (folder / "skill" / "SKILL.md").write_text(skill)
+                print(f"[record] wrote the skill {skill_dir / 'SKILL.md'} "
+                      f"(to use it with Claude Code, copy the folder into ~/.claude/skills/)")
+            print(f"[record] recording kept in {folder}")
+            print(f"[record] play the tutorial: screen-tutor --tutorial \"{out}\"", flush=True)
         except Exception as exc:
             print(f"[record] error: {exc}", flush=True)
         finally:
