@@ -6,6 +6,8 @@ visual event is a cue on a spoken line. ad.html reads timing-<lang>.json, render
     uv run python assets/video/soundtrack.py en      (then: node assets/video/render.mjs en)
     uv run python assets/video/soundtrack.py fr
     uv run python assets/video/soundtrack.py en --music=song.mp3   (your own music instead of the choir)
+    uv run python assets/video/soundtrack.py en --keep-timing      (a sound-only change: render.mjs then only
+                                                                    puts the new sound on the cached picture)
 """
 
 import json
@@ -20,10 +22,16 @@ CACHE = HERE / ".cache"
 RATE = 48000
 NARRATOR, CLAIRE, TOM, TUTOR = "ryan", "serena", "aiden", "vivian"
 INSTRUCT = {
-    NARRATOR: "Warm, calm and confident narrator of a short product film, with a gentle smile in the voice.",
+    NARRATOR: "Upbeat, energetic narrator of a feel-good product ad: bright, lively pace, a big smile in the voice.",
     CLAIRE: "A friendly, experienced colleague giving a practical tip, relaxed and kind.",
     TOM: "A young new colleague asking a quick practical question, curious and relaxed.",
     TUTOR: "A warm, clear and helpful assistant answering briefly, with a smile.",
+}
+
+# lines that need their own tone
+STYLE = {
+    "intro": "Punchy, enthusiastic opening line of an ad: bright, energetic, playful, grabbing attention right away.",
+    "again": "Light and amused, a little wry smile, matter-of-fact, not dramatic at all, no long pause.",
 }
 
 # scene: (minimum length, pause before the first line, hold after the last line)
@@ -36,7 +44,7 @@ LINES = [
     ("s1", "intro", NARRATOR, 0.0, "Every team has a Claire. The one who knows how the software really works.",
      "Chaque équipe a sa Claire. Celle qui sait vraiment comment marche le logiciel."),
     ("s2", "explains", NARRATOR, 0.3, "So every day, she explains it.", "Alors, chaque jour, elle réexplique."),
-    ("s2", "again", NARRATOR, 0.0, "Again… and again.", "Encore… et encore."),
+    ("s2", "again", NARRATOR, 0.0, "Again, and again.", "Encore, et encore."),
     ("s3", "record", NARRATOR, 0.4, "With Screen Tutor, Claire does it once, explaining it out loud.",
      "Avec Screen Tutor, Claire le fait une fois, en l'expliquant à voix haute."),
     ("s3", "claire", CLAIRE, 0.0, "Training invoices: tax code V-zero, cost center sixty-two hundred.",
@@ -92,7 +100,8 @@ def voice_lines(lang: str) -> dict[str, np.ndarray]:
         path = folder / f"{cue}.wav"
         meta = folder / f"{cue}.txt"
         too_long = path.exists() and len(read_wav(path)) / RATE > expected_length(text) * 2.5  # only a runaway take
-        if not path.exists() or meta.read_text() != f"{speaker}|{text}" or too_long:
+        instruct = STYLE.get(cue, INSTRUCT[speaker])
+        if not path.exists() or meta.read_text() != f"{speaker}|{instruct}|{text}" or too_long:
             if model is None:
                 from mlx_audio.tts.utils import load_model
                 model = load_model("mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-bf16")
@@ -100,7 +109,7 @@ def voice_lines(lang: str) -> dict[str, np.ndarray]:
             for attempt in range(6):
                 chunks = model.generate_custom_voice(
                     text=text, speaker=speaker, language="French" if lang == "fr" else "English",
-                    instruct=INSTRUCT[speaker], temperature=0.7, max_tokens=int(12 * expected * 1.8) + 12)
+                    instruct=instruct, temperature=0.75, max_tokens=int(12 * expected * 1.8) + 12)
                 audio = np.concatenate([np.asarray(c.audio, dtype=np.float32) for c in chunks])
                 if len(audio) / model.sample_rate <= expected * 1.3:
                     break
@@ -110,7 +119,7 @@ def voice_lines(lang: str) -> dict[str, np.ndarray]:
                 f.setsampwidth(2)
                 f.setframerate(model.sample_rate)
                 f.writeframes((np.clip(audio, -1, 1) * 32767).astype(np.int16).tobytes())
-            meta.write_text(f"{speaker}|{text}")
+            meta.write_text(f"{speaker}|{instruct}|{text}")
             print(f"[voice] {cue}: {len(audio) / model.sample_rate:.1f} s")
         out[cue] = trim(read_wav(faster(path)))
     return out
@@ -235,11 +244,23 @@ def effects(duration: float, cues: dict, scenes: dict) -> np.ndarray:
     return track
 
 
-def mix(lang: str, track: str | None = None) -> Path:
+def mix(lang: str, track: str | None = None, keep_timing: bool = False) -> Path:
     voices = voice_lines(lang)
-    timing = timeline(voices)
+    saved = HERE / f"timing-{lang}.json"
+    if keep_timing and saved.exists():
+        # a sound-only change: the picture keeps its timeline, each line keeps its start
+        timing = json.loads(saved.read_text())
+        starts = sorted(v for k, v in timing["cues"].items() if not k.endswith("_end"))
+        for cue, audio in voices.items():
+            at, end = timing["cues"][cue], timing["cues"][cue] + len(audio) / RATE
+            following = [s for s in starts if s > at + 0.01] + [timing["duration"]]
+            if end > following[0] + 0.05:
+                print(f"[warning] {cue} now runs {end - following[0]:.1f} s into what follows; "
+                      "run without --keep-timing to re-time the film")
+    else:
+        timing = timeline(voices)
+        saved.write_text(json.dumps(timing, indent=1))
     duration, cues, scenes = timing["duration"], timing["cues"], timing["scenes"]
-    (HERE / f"timing-{lang}.json").write_text(json.dumps(timing, indent=1))
 
     n = int(duration * RATE)
     vo = np.zeros(n, dtype=np.float32)
@@ -260,6 +281,6 @@ def mix(lang: str, track: str | None = None) -> Path:
 
 
 if __name__ == "__main__":
-    args = [a for a in sys.argv[1:] if not a.startswith("--music=")]
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
     own = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--music=")), None)
-    mix(args[0] if args else "en", own)
+    mix(args[0] if args else "en", own, keep_timing="--keep-timing" in sys.argv)

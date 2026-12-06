@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Screen Tutor logo">
+  <title>Screen Tutor logo</title>
+  <defs>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix values="0 0 0 0 0.12  0 0 0 0 0.10  0 0 0 0 0.08  0 0 0 0.22 0"/>
+      <feComposite in2="SourceGraphic" operator="in"/>
+    </filter>
+    
+  </defs>
+  <style>.m{mix-blend-mode:multiply}</style>
+
+  <g>
+    <path class="m" d="M 78.0 236.0 A 178.0 178.0 0 0 0 434.0 236.0" fill="none" stroke="#1E3557" stroke-width="64.0" stroke-linecap="round"/>
+    <path class="m" d="M 146.0 262.0 A 114.0 106.0 0 0 0 374.0 262.0" fill="none" stroke="#3D7A80" stroke-width="42.0" stroke-linecap="round" opacity="0.9"/>
+    <circle class="m" cx="240.0" cy="292.0" r="40.0" fill="#EC6447"/>
+    <circle cx="356.0" cy="118.0" r="46.0" fill="none" stroke="#F29A3A" stroke-width="12.0"/>
+  </g>
+</svg>
