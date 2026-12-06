@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350" width="1080" height="1350" role="img" aria-label="Screen Tutor, slide 4">
+  <title>Screen Tutor, slide 4</title>
+  <defs>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix values="0 0 0 0 0.12  0 0 0 0 0.10  0 0 0 0 0.08  0 0 0 0.22 0"/>
+      <feComposite in2="SourceGraphic" operator="in"/>
+    </filter>
+    
+  </defs>
+  <style>.m{mix-blend-mode:multiply}</style>
+
+  <rect width="1080" height="1350" fill="#EFE8DC"/>
+  
+  <text x="80" y="300.0" font-family="Futura, 'Avenir Next', 'Century Gothic', 'Trebuchet MS', sans-serif" font-size="92" font-weight="500" fill="#1E3557" text-anchor="start" letter-spacing="0">Step-by-step</text><text x="80" y="415.0" font-family="Futura, 'Avenir Next', 'Century Gothic', 'Trebuchet MS', sans-serif" font-size="92" font-weight="500" fill="#1E3557" text-anchor="start" letter-spacing="0">coaching.</text>
+  <text x="80" y="540.0" font-family="Futura, 'Avenir Next', 'Century Gothic', 'Trebuchet MS', sans-serif" font-size="38" font-weight="400" fill="#1E3557" text-anchor="start" letter-spacing="0">It follows your progress, checks each step</text><text x="80" y="593.2" font-family="Futura, 'Avenir Next', 'Century Gothic', 'Trebuchet MS', sans-serif" font-size="38" font-weight="400" fill="#1E3557" text-anchor="start" letter-spacing="0">and adapts the next one, like a teacher</text><text x="80" y="646.4" font-family="Futura, 'Avenir Next', 'Century Gothic', 'Trebuchet MS', sans-serif" font-size="38" font-weight="400" fill="#1E3557" text-anchor="start" letter-spacing="0">looking over your shoulder.</text>
+  <ellipse class="m" cx="200" cy="1030" rx="125" ry="105" transform="rotate(-16 200 1030)" fill="#3D7A80" opacity="0.82"/><ellipse class="m" cx="390" cy="930" rx="125" ry="105" transform="rotate(-7 390 930)" fill="#3F6B4A" opacity="0.82"/><ellipse class="m" cx="580" cy="830" rx="125" ry="105" transform="rotate(2 580 830)" fill="#E2B046" opacity="0.82"/>
+  <g>
+    <path d="M 680.9 649.2 A 97.9 97.9 0 0 0 876.7 649.2" fill="none" stroke="#1E3557" stroke-width="35.2" stroke-linecap="round"/>
+    <path d="M 718.3 663.5 A 62.7 58.3 0 0 0 843.7 663.5" fill="none" stroke="#3D7A80" stroke-width="23.1" stroke-linecap="round" opacity="0.9"/></g>
+  <circle cx="770" cy="680" r="22" fill="#EC6447"/>
+  <circle class="m" cx="930" cy="560" r="60" fill="#EC6447" opacity="0.14"/>
+  <circle cx="930" cy="560" r="38" fill="none" stroke="#EC6447" stroke-width="7"/>
+  
+  <g>
+    <path class="m" d="M 76.4 100.0 A 35.6 35.6 0 0 0 147.6 100.0" fill="none" stroke="#1E3557" stroke-width="12.8" stroke-linecap="round"/>
+    <path class="m" d="M 90.0 105.2 A 22.8 21.2 0 0 0 135.6 105.2" fill="none" stroke="#3D7A80" stroke-width="8.4" stroke-linecap="round" opacity="0.9"/>
+    <circle class="m" cx="108.8" cy="111.2" r="8.0" fill="#EC6447"/>
+    <circle cx="132.0" cy="76.4" r="9.2" fill="none" stroke="#F29A3A" stroke-width="2.4"/>
+  </g>
+  <text x="160" y="118" font-family="Futura, 'Avenir Next', 'Century Gothic', 'Trebuchet MS', sans-serif" font-size="30" font-weight="500" fill="#1E3557" text-anchor="start" letter-spacing="0">Screen Tutor</text>
+  <text x="1000" y="1280" font-family="Futura, 'Avenir Next', 'Century Gothic', 'Trebuchet MS', sans-serif" font-size="24" font-weight="400" fill="#3D7A80" text-anchor="end" letter-spacing="0">4 / 8</text><text x="80" y="1280" font-family="Futura, 'Avenir Next', 'Century Gothic', 'Trebuchet MS', sans-serif" font-size="24" font-weight="400" fill="#3D7A80" text-anchor="start" letter-spacing="0">Swipe →</text>
+  <rect width="1080" height="1350" fill="#fff" filter="url(#grain)" class="m" pointer-events="none"/>
+</svg>

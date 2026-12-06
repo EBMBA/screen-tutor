@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350" width="1080" height="1350" role="img" aria-label="Screen Tutor, slide 1">
+  <title>Screen Tutor, slide 1</title>
+  <defs>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix values="0 0 0 0 0.12  0 0 0 0 0.10  0 0 0 0 0.08  0 0 0 0.22 0"/>
+      <feComposite in2="SourceGraphic" operator="in"/>
+    </filter>
+    
+  </defs>
+  <style>.m{mix-blend-mode:multiply}</style>
+
+  <rect width="1080" height="1350" fill="#EFE8DC"/>
+  
+  
+  <g><circle class="m" cx="670.0" cy="380.6" r="119.6" fill="#EE9C97" opacity="0.45"/>
+    <path class="m" d="M 308.6 534.0 A 231.4 231.4 0 0 0 771.4 534.0" fill="none" stroke="#1E3557" stroke-width="83.2" stroke-linecap="round"/>
+    <path class="m" d="M 397.0 567.8 A 148.2 137.8 0 0 0 693.4 567.8" fill="none" stroke="#3D7A80" stroke-width="54.6" stroke-linecap="round" opacity="0.9"/>
+    <circle class="m" cx="519.2" cy="606.8" r="52.0" fill="#EC6447"/>
+    <circle cx="670.0" cy="380.6" r="59.8" fill="none" stroke="#F29A3A" stroke-width="15.6"/>
+  </g>
+  <text x="540" y="980" font-family="Futura, 'Avenir Next', 'Century Gothic', 'Trebuchet MS', sans-serif" font-size="104" font-weight="500" fill="#1E3557" text-anchor="middle" letter-spacing="0">Screen Tutor</text>
+  <text x="540" y="1062" font-family="Futura, 'Avenir Next', 'Century Gothic', 'Trebuchet MS', sans-serif" font-size="44" font-weight="400" fill="#1E3557" text-anchor="middle" letter-spacing="0">The AI tutor that shows you the way,</text>
+  <text x="540" y="1120" font-family="Futura, 'Avenir Next', 'Century Gothic', 'Trebuchet MS', sans-serif" font-size="44" font-weight="500" fill="#EC6447" text-anchor="middle" letter-spacing="0">and lets you take the step.</text>
+  
+  <g>
+    <path class="m" d="M 76.4 100.0 A 35.6 35.6 0 0 0 147.6 100.0" fill="none" stroke="#1E3557" stroke-width="12.8" stroke-linecap="round"/>
+    <path class="m" d="M 90.0 105.2 A 22.8 21.2 0 0 0 135.6 105.2" fill="none" stroke="#3D7A80" stroke-width="8.4" stroke-linecap="round" opacity="0.9"/>
+    <circle class="m" cx="108.8" cy="111.2" r="8.0" fill="#EC6447"/>
+    <circle cx="132.0" cy="76.4" r="9.2" fill="none" stroke="#F29A3A" stroke-width="2.4"/>
+  </g>
+  <text x="160" y="118" font-family="Futura, 'Avenir Next', 'Century Gothic', 'Trebuchet MS', sans-serif" font-size="30" font-weight="500" fill="#1E3557" text-anchor="start" letter-spacing="0">Screen Tutor</text>
+  <text x="1000" y="1280" font-family="Futura, 'Avenir Next', 'Century Gothic', 'Trebuchet MS', sans-serif" font-size="24" font-weight="400" fill="#3D7A80" text-anchor="end" letter-spacing="0">1 / 8</text><text x="80" y="1280" font-family="Futura, 'Avenir Next', 'Century Gothic', 'Trebuchet MS', sans-serif" font-size="24" font-weight="400" fill="#3D7A80" text-anchor="start" letter-spacing="0">Swipe →</text>
+  <rect width="1080" height="1350" fill="#fff" filter="url(#grain)" class="m" pointer-events="none"/>
+</svg>
