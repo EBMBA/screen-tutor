@@ -13,7 +13,7 @@ def find_input(name: str) -> int:
     for index, device in inputs:
         if name.lower() in device.lower():
             return index
-    raise RuntimeError(f"Micro « {name} » introuvable. Micros : {', '.join(d for _, d in inputs)}")
+    raise RuntimeError(f"Microphone \"{name}\" not found. Microphones: {', '.join(d for _, d in inputs)}")
 
 
 def main() -> None:

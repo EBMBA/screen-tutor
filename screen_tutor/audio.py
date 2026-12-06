@@ -45,7 +45,7 @@ class Recorder:
         if not status.startswith("MIC:"):
             proc.kill()
             self._next = self._spawn()
-            raise RuntimeError(status.removeprefix("ERR:") or "le micro n'a pas démarré")
+            raise RuntimeError(status.removeprefix("ERR:") or "the microphone did not start")
         self._proc = proc
         self._chunks = []
         self._reader = threading.Thread(target=self._read, args=(proc, self._chunks), daemon=True)

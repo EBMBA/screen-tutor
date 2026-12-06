@@ -219,7 +219,7 @@ class _StreamParser:
 
 class Disagreement(Exception):
     def __init__(self, other: Pointer):
-        super().__init__(f"le zoom désigne un autre contrôle en ({other.x}, {other.y})")
+        super().__init__(f"the close-up points at another control at ({other.x}, {other.y})")
         self.other = other
 
 
@@ -324,7 +324,7 @@ class ClaudeSessionBrain:
         with self._lock:
             self._ensure_process()
             if self._proc is None:
-                raise RuntimeError("Claude n'a pas pu démarrer (lance `claude` une fois pour vérifier ta connexion)")
+                raise RuntimeError("Claude could not start (run `claude` once to check you are signed in)")
             # What we know about the app goes in once per conversation, the first time it shows up.
             if app not in self._profiled_apps:
                 self._profiled_apps.add(app)
@@ -374,10 +374,10 @@ class ClaudeSessionBrain:
                 event = self._events.get(timeout=max(0.1, deadline - time.monotonic()))
             except queue.Empty:
                 self._stop_process()
-                raise RuntimeError("Claude ne répond pas (délai dépassé)") from None
+                raise RuntimeError("Claude is not answering (timed out)") from None
             if event is None:
                 self._proc = None
-                raise RuntimeError("Le processus Claude s'est arrêté")
+                raise RuntimeError("The Claude process stopped")
             if event.get("type") == "stream_event":
                 inner = event["event"]
                 delta = inner.get("delta", {})
@@ -388,7 +388,7 @@ class ClaudeSessionBrain:
                     on_tool(inner["content_block"].get("name", ""))
             elif event.get("type") == "result":
                 if event.get("is_error"):
-                    raise RuntimeError(f"Claude a renvoyé une erreur : {event.get('result')}")
+                    raise RuntimeError(f"Claude returned an error: {event.get('result')}")
                 return parser.close()
 
     def _schedule_idle_reset(self) -> None:

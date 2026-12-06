@@ -199,7 +199,7 @@ def _candidates(lister, full: Path, full_img: np.ndarray, points: tuple[float, f
                 continue  # outside the tile it was asked about
             if all(abs(px - fx) > 8 or abs(py - fy) > 8 for fx, fy in found):
                 found.append((px, py))
-        print(f"[atlas] zone {n}/{len(tiles)} : {len(found)} icônes repérées", flush=True)
+        print(f"[atlas] area {n}/{len(tiles)}: {len(found)} icons spotted", flush=True)
     return found
 
 
@@ -297,11 +297,11 @@ def learn(app: str, lister, display, region=None) -> int:
 
         found = _candidates(lister, full, img, points, tmp, region)
         spots = [(x, y) for x, y in found if not known(x, y)]
-        print(f"[atlas] {len(spots)} icônes à survoler ({len(found) - len(spots)} déjà connues)", flush=True)
+        print(f"[atlas] {len(spots)} icons to hover ({len(found) - len(spots)} already known)", flush=True)
         learned = 0
         for n, (x, y) in enumerate(spots, 1):
             if not _user_idle(park):
-                print("[atlas] la souris bouge : apprentissage interrompu ; relance-le, il reprendra là où il s'est arrêté")
+                print("[atlas] the mouse moved: learning stopped; run it again, it resumes where it left off")
                 break
             name = _tooltip(x, y, pw, ph, tmp, n, display)
             move_mouse(*park)
@@ -318,7 +318,7 @@ def learn(app: str, lister, display, region=None) -> int:
                 empty_file.write_text(json.dumps(empty))
                 continue
             if any(e.get("name") == name and abs(e["x"] - x) < 35 and abs(e["y"] - y) < 8 for e in here):
-                name += " (flèche du menu)"  # a dropdown arrow repeats its button's tooltip
+                name += " (dropdown arrow)"  # a dropdown arrow repeats its button's tooltip
             key = file_for("icon", x, y)
             np.save(folder / key, pixels)
             entry = {"name": name, "x": round(x, 1), "y": round(y, 1), "pixels": key}
@@ -326,7 +326,7 @@ def learn(app: str, lister, display, region=None) -> int:
             here.append(entry)
             learned += 1
             _save(app, entries)  # saved as we go: an interruption keeps the work done
-            print(f"[atlas] {n}/{len(spots)} ({round(x)}, {round(y)}) : {name}", flush=True)
+            print(f"[atlas] {n}/{len(spots)} ({round(x)}, {round(y)}): {name}", flush=True)
         _save(app, entries)
     return learned
 

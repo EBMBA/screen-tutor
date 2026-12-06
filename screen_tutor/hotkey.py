@@ -46,8 +46,8 @@ def parse_hotkey(spec: str) -> tuple[int, str]:
             key = _NAMED_KEYS.get(part, part)
     if not mods or not key or len(key) != 1:
         raise ValueError(
-            f"Raccourci invalide : {spec!r} (ex. right_option, ctrl+alt+t ; "
-            f"touches seules : {', '.join(_SOLO_KEYS)})")
+            f"Invalid hotkey: {spec!r} (e.g. right_option, ctrl+alt+t; "
+            f"lone keys: {', '.join(_SOLO_KEYS)})")
     return mods, key
 
 

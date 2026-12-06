@@ -40,7 +40,7 @@ def extract(pdf: Path, out: Path) -> int:
     """Writes the manual as text files under `out`; returns the number of pages."""
     doc = PDFDocument.alloc().initWithURL_(NSURL.fileURLWithPath_(str(pdf)))
     if doc is None:
-        raise RuntimeError(f"PDF illisible : {pdf}")
+        raise RuntimeError(f"Unreadable PDF: {pdf}")
     starts = _starts(doc)
     pages = doc.pageCount()
     for k, (first, chapter, section) in enumerate(starts):
@@ -67,5 +67,5 @@ def ensure_manual(name: str, pdf: str) -> Path | None:
         return out
     pages = extract(source, out)
     marker.write_text(json.dumps(stamp))
-    print(f"[manuel] {name} : {pages} pages converties en texte")
+    print(f"[manual] {name}: {pages} pages converted to text")
     return out

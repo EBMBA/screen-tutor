@@ -136,8 +136,8 @@ def capture_screen(dest: Path, display: Display | None = None) -> Capture:
     subprocess.run(["screencapture", "-x", "-D", str(display.number), str(full)], check=True)
     if not full.exists() or full.stat().st_size == 0:
         raise RuntimeError(
-            "Capture vide : autorise l'enregistrement d'écran pour ton terminal "
-            "(Réglages Système > Confidentialité et sécurité > Enregistrement de l'écran)."
+            "Blank capture: allow Screen Recording for your terminal "
+            "(System Settings > Privacy & Security > Screen Recording)."
         )
     full_w, full_h = _image_size(full)
     scale = min(1.0, (MAX_MODEL_PIXELS / (full_w * full_h)) ** 0.5)

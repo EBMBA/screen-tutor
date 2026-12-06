@@ -14,7 +14,7 @@ class Transcriber(Protocol):
 
 
 def _missing(extra: str) -> RuntimeError:
-    return RuntimeError(f"Moteur non installé : lance `uv sync --extra {extra}`")
+    return RuntimeError(f"Engine not installed: run `uv sync --extra {extra}`")
 
 
 class ParakeetTranscriber:
@@ -85,7 +85,7 @@ class VoxtralTranscriber:
         except ImportError:
             raise _missing("voxtral") from None
         if not self.api_key:
-            raise RuntimeError("Voxtral a besoin de la variable d'environnement MISTRAL_API_KEY")
+            raise RuntimeError("Voxtral needs the MISTRAL_API_KEY environment variable")
 
     def transcribe(self, wav: Path, hint: str = "") -> str:
         import httpx
@@ -111,4 +111,4 @@ def make_transcriber(engine: str, language: str | None = None) -> Transcriber:
         return WhisperTranscriber(language)
     if engine == "voxtral":
         return VoxtralTranscriber(language)
-    raise ValueError(f"Moteur inconnu : {engine} (choix : {', '.join(ENGINES)})")
+    raise ValueError(f"Unknown engine: {engine} (choices: {', '.join(ENGINES)})")

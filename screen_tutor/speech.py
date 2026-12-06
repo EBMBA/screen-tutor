@@ -25,7 +25,7 @@ class Voice(Protocol):
 
 
 def _missing(extra: str) -> RuntimeError:
-    return RuntimeError(f"Voix non installée : lance `uv sync --extra {extra}`")
+    return RuntimeError(f"Voice not installed: run `uv sync --extra {extra}`")
 
 
 class SayVoice:
@@ -39,7 +39,7 @@ class SayVoice:
 
     def warm_up(self) -> None:
         if self.voice and not voice_exists(self.voice):
-            raise RuntimeError(f"voix macOS inconnue : {self.voice!r} (liste : say -v '?')")
+            raise RuntimeError(f"unknown macOS voice: {self.voice!r} (list: say -v '?')")
 
     def stream(self, text: str) -> Iterator[np.ndarray]:
         with tempfile.NamedTemporaryFile(suffix=".wav") as f:
@@ -67,7 +67,7 @@ class QwenVoice:
 
     def warm_up(self) -> None:
         if self.speaker not in self.SPEAKERS:
-            raise RuntimeError(f"voix qwen inconnue : {self.speaker!r} (choix : {', '.join(self.SPEAKERS)})")
+            raise RuntimeError(f"unknown qwen voice: {self.speaker!r} (choices: {', '.join(self.SPEAKERS)})")
         if self._model is None:
             try:
                 from mlx_audio.tts.utils import load_model
@@ -102,7 +102,7 @@ class ElevenLabsVoice:
         except ImportError:
             raise _missing("elevenlabs") from None
         if not self.api_key:
-            raise RuntimeError("ElevenLabs a besoin de la variable d'environnement ELEVENLABS_API_KEY")
+            raise RuntimeError("ElevenLabs needs the ELEVENLABS_API_KEY environment variable")
 
     def stream(self, text: str) -> Iterator[np.ndarray]:
         import httpx
@@ -133,7 +133,7 @@ def make_voice(engine: str, voice: str | None = None, language: str | None = Non
         return SayVoice(voice)
     if engine == "elevenlabs":
         return ElevenLabsVoice(voice)
-    raise ValueError(f"Voix inconnue : {engine} (choix : {', '.join(TTS_ENGINES)})")
+    raise ValueError(f"Unknown voice engine: {engine} (choices: {', '.join(TTS_ENGINES)})")
 
 
 class Speaker:
@@ -196,7 +196,7 @@ class Speaker:
                         break
                     self._play(generation, chunk)
             except Exception as exc:
-                print(f"[erreur] voix {self.voice.name} : {exc}")
+                print(f"[error] voice {self.voice.name}: {exc}")
 
     def _play(self, generation: int, chunk: np.ndarray) -> None:
         pcm = (np.clip(chunk, -1, 1) * 32767).astype(np.int16).tobytes()

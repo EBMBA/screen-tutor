@@ -51,33 +51,33 @@ def learn_icons(model: str | None) -> None:
     lister = ClaudeSessionBrain(model=model, system_prompt=LIST_PROMPT, max_turns=60)
     threading.Thread(target=lister.start, daemon=True).start()
     for n in range(5, 0, -1):
-        print(f"Passe sur l'app à apprendre ; début dans {n} s, puis ne touche plus la souris…", flush=True)
+        print(f"Switch to the app to learn; starting in {n} s, then leave the mouse alone…", flush=True)
         time.sleep(1)
     app, display = frontmost_app(), display_under_mouse()
-    print(f"[atlas] apprentissage des icônes de {app} sur l'écran {display.name} "
-          f"(bouger la souris l'interrompt)", flush=True)
+    print(f"[atlas] learning the icons of {app} on screen {display.name} "
+          f"(moving the mouse stops it)", flush=True)
     learned = learn(app, lister, display)
-    print(f"[atlas] {learned} icônes apprises pour {app} ; total dans l'atlas : {len(load_atlas(app))}")
+    print(f"[atlas] {learned} icons learned for {app}; atlas total: {len(load_atlas(app))}")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="screen-tutor")
-    parser.add_argument("--hotkey", default=DEFAULT_HOTKEY, help=f"défaut : {DEFAULT_HOTKEY}")
+    parser.add_argument("--hotkey", default=DEFAULT_HOTKEY, help=f"hold-to-talk key or combination (default: {DEFAULT_HOTKEY})")
     parser.add_argument("--stt", choices=(*ENGINES, "none"), default="parakeet",
-                        help="reconnaissance vocale (défaut : parakeet) ; none = question tapée")
+                        help="speech recognition (default: parakeet); none = typed question")
     parser.add_argument("--language", choices=LANGUAGES, default=os.environ.get("SCREEN_TUTOR_LANGUAGE"),
-                        help="langue de la conversation, fr ou en (défaut : celle de macOS)")
-    parser.add_argument("--once", metavar="QUESTION", help="une seule question tapée, sans raccourci")
-    parser.add_argument("--model", help="modèle passé à claude (ex. sonnet)")
+                        help="conversation language, fr or en (default: the macOS language)")
+    parser.add_argument("--once", metavar="QUESTION", help="a single typed question, no hotkey")
+    parser.add_argument("--model", help="model passed to claude (e.g. sonnet)")
     parser.add_argument("--tts", choices=TTS_ENGINES, default="qwen",
-                        help="synthèse vocale (défaut : qwen, local et naturel)")
-    parser.add_argument("--voice", help="voix : qwen = serena, ryan… ; say = nom macOS (say -v '?') ; "
-                                        "elevenlabs = identifiant de voix")
-    parser.add_argument("--mute", action="store_true", help="ne pas lire la réponse à voix haute")
-    parser.add_argument("--mic", help="micro à utiliser, par une partie de son nom (ex. MacBook) ; "
-                                      "défaut : micro du système")
+                        help="speech synthesis (default: qwen, local and natural)")
+    parser.add_argument("--voice", help="voice: qwen = serena, ryan…; say = macOS voice name (say -v '?'); "
+                                        "elevenlabs = voice ID")
+    parser.add_argument("--mute", action="store_true", help="do not read answers aloud")
+    parser.add_argument("--mic", help="microphone to use, by part of its name (e.g. MacBook); "
+                                      "default: the system microphone")
     parser.add_argument("--learn-icons", action="store_true",
-                        help="apprend les noms des icônes de l'app au premier plan (survol des infobulles)")
+                        help="learn the icon names of the frontmost app (hovers their tooltips)")
     args = parser.parse_args()
     args.language = args.language or system_language()
     set_language(args.language)
@@ -95,7 +95,7 @@ def main() -> None:
             try:
                 ensure_manual(name, pdf)
             except Exception as exc:
-                print(f"[manuel] {name} : {exc}")
+                print(f"[manual] {name}: {exc}")
 
     threading.Thread(target=prepare_manuals, daemon=True).start()
     brain = ClaudeSessionBrain(model=args.model, manuals=CACHE, system_prompt=tutor_prompt(args.language))
@@ -118,15 +118,15 @@ def main() -> None:
     recorded_nothing = np.zeros(0, np.float32)
     def voice_ready(error) -> None:
         if error:
-            print(f"[erreur] voix {args.tts} : {error}")
+            print(f"[error] voice {args.tts}: {error}")
         else:
-            print(f"[{args.tts}] voix prête")
+            print(f"[{args.tts}] voice ready")
 
     timing = {"t0": 0.0}
 
     def audio_started() -> None:
         if timing["t0"]:  # answers only, not "Je n'ai rien entendu"
-            print(f"[voix] premier son {time.monotonic() - timing['t0']:.1f}s après la question")
+            print(f"[voice] first sound {time.monotonic() - timing['t0']:.1f}s after the question")
             timing["t0"] = 0.0
 
     speaker = None if args.mute else Speaker(make_voice(args.tts, args.voice, args.language),
@@ -147,31 +147,31 @@ def main() -> None:
         try:
             mic = recorded["mic"].result()
         except Exception as exc:
-            print(f"[erreur] micro : {exc}")
+            print(f"[error] microphone: {exc}")
             present(t("mic_unavailable", error=exc))
             return None
-        print(f"[micro] {mic}")
+        print(f"[mic] {mic}")
         if not audio_ready.wait(MAX_SPEECH_SECONDS):
             # Key release missed (focus change, lost event): stop anyway.
             AppHelper.callAfter(on_release)
             audio_ready.wait()
         samples = recorded["samples"]
         if len(samples) < MIN_SPEECH_SECONDS * SAMPLE_RATE:
-            print("[trop court]")
+            print("[too short]")
             AppHelper.callAfter(overlay.hide)
             return None
         if is_dead(samples):
-            print(f"[micro muet] {mic} n'a renvoyé que des zéros")
+            print(f"[dead mic] {mic} sent only zeros")
             present(t("mic_dead", mic=mic))
             return None
         if not has_speech(samples):
-            print(f"[silence] {len(samples) / SAMPLE_RATE:.1f}s, crête {np.abs(samples).max():.4f}")
+            print(f"[silence] {len(samples) / SAMPLE_RATE:.1f}s, peak {np.abs(samples).max():.4f}")
             present(t("heard_nothing"), speak=True)
             return None
         wav = write_wav(samples, tmp / "question.wav")
         start = time.monotonic()
         text = stt_thread.submit(transcriber.transcribe, wav, hint).result()
-        print(f"[{transcriber.name} en {time.monotonic() - start:.2f}s] {text!r}")
+        print(f"[{transcriber.name} in {time.monotonic() - start:.2f}s] {text!r}")
         if not text:
             present(t("heard_nothing"), speak=True)
         return text or None
@@ -185,8 +185,8 @@ def main() -> None:
                 AppHelper.callAfter(overlay.hide)  # the hint was on another screen
             screen["display"] = display
             capture = capture_screen(Path(tmp) / "screen.png", display)
-            where = f", écran {display.name}" if len(displays()) > 1 else ""
-            print(f"[capture] {capture.width}x{capture.height}{where}, app au premier plan : {capture.frontmost_app}")
+            where = f", screen {display.name}" if len(displays()) > 1 else ""
+            print(f"[capture] {capture.width}x{capture.height}{where}, frontmost app: {capture.frontmost_app}")
             question_was_spoken = question is None and voice and step is None
             if step is not None:
                 question = step_message(step, capture)
@@ -215,7 +215,7 @@ def main() -> None:
                 print(f"[atlas] {exc}")
                 icons = []
             if icons:
-                print(f"[atlas] {len(icons)} icônes reconnues à l'écran")
+                print(f"[atlas] {len(icons)} icons recognized on screen")
 
             def refine(coarse) -> None:
                 start = time.monotonic()
@@ -226,25 +226,25 @@ def main() -> None:
                     exact = None
                 if exact:
                     print(f"[zoom {time.monotonic() - start:.1f}s] ({exact.x}, {exact.y}) "
-                          f"(décalage {exact.x - coarse.x:+d}, {exact.y - coarse.y:+d})")
+                          f"(shift {exact.x - coarse.x:+d}, {exact.y - coarse.y:+d})")
                     reply["pointer"] = exact
                     present(reply["text"] or "…", exact)
                 else:
                     # Not confirmed up close: no circle rather than a wrong one.
-                    print(f"[zoom {time.monotonic() - start:.1f}s] non confirmé, pas de cercle")
+                    print(f"[zoom {time.monotonic() - start:.1f}s] not confirmed, no circle")
 
             def on_pointer(pointer) -> None:
                 known = pointer and min(icons, default=None,
                                         key=lambda i: abs(i.x - pointer.x) + abs(i.y - pointer.y))
                 if known and abs(known.x - pointer.x) <= SNAP_POINTS and abs(known.y - pointer.y) <= SNAP_POINTS:
                     # An icon learned from its tooltip: exact name and position, no zoom needed.
-                    print(f"[pointeur atlas] ({round(known.x)}, {round(known.y)}) {known.name}")
+                    print(f"[atlas pointer] ({round(known.x)}, {round(known.y)}) {known.name}")
                     reply["pointer"] = Pointer(round(known.x), round(known.y), known.name)
                     present(reply["text"] or "…", reply["pointer"])
                 elif pointer and not pointer.sure:
-                    print(f"[pointeur incertain, pas de cercle] ({pointer.x}, {pointer.y}) {pointer.label}")
+                    print(f"[uncertain pointer, no circle] ({pointer.x}, {pointer.y}) {pointer.label}")
                 elif pointer:
-                    print(f"[pointeur approximatif] ({pointer.x}, {pointer.y}) {pointer.label}")
+                    print(f"[coarse pointer] ({pointer.x}, {pointer.y}) {pointer.label}")
                     # The circle waits for the zoomed look: a wrong circle is worse than a late one.
                     thread = threading.Thread(target=refine, args=(pointer,), daemon=True)
                     refining.append(thread)
@@ -253,30 +253,30 @@ def main() -> None:
             def on_sentence(sentence: str) -> None:
                 if reply["first"] is None:
                     reply["first"] = time.monotonic() - t0
-                    print(f"[premier mot {reply['first']:.1f}s après la question]")
+                    print(f"[first word {reply['first']:.1f}s after the question]")
                 reply["text"] = f"{reply['text']} {sentence}".strip()
                 present(reply["text"], reply["pointer"])
                 if speaker:
                     speaker.say(sentence)
 
             def on_tool(name: str) -> None:
-                print(f"[manuel] Claude consulte le manuel ({name})")
+                print(f"[manual] Claude is searching the manual ({name})")
                 if not reply.get("searching"):
                     reply["searching"] = True
                     present(t("checking_manual"), speak=True)
 
             answer = brain.ask(question, capture, on_pointer, on_sentence, on_tool, icons)
-            print(f"[réponse complète {time.monotonic() - t0:.1f}s] {answer.text}")
+            print(f"[full answer {time.monotonic() - t0:.1f}s] {answer.text}")
             for thread in refining:
                 thread.join(timeout=30)  # the crop lives in tmp, removed when this block ends
             lesson["steps"] = lesson["steps"] + 1 if step else 1
             lesson["last"] = time.monotonic()
             lesson["active"] = answer.status == "suite" and lesson["steps"] < MAX_LESSON_STEPS
             if lesson["active"]:
-                print(f"[tutoriel] étape {lesson['steps']} : la suite viendra après ta prochaine action")
+                print(f"[tutorial] step {lesson['steps']}: the next one comes after your next action")
                 present(reply["text"] or "…", reply["pointer"])  # re-shown with the tutorial's long timeout
             elif step or answer.status == "fin":
-                print("[tutoriel] terminé")
+                print("[tutorial] done")
             return True
 
     def step_message(step: dict, capture) -> str:
@@ -295,7 +295,7 @@ def main() -> None:
         try:
             shown = run_once(question, step)
         except Exception as exc:
-            print(f"[erreur] {exc}")
+            print(f"[error] {exc}")
             present(t("error", error=exc))
             shown = True
         finally:
@@ -309,7 +309,7 @@ def main() -> None:
             return
         if time.monotonic() - lesson["last"] > LESSON_IDLE_SECONDS:
             lesson["active"] = False
-            print("[tutoriel] abandonné (inactif)")
+            print("[tutorial] dropped (idle)")
             return
         click = None
         if event.type() == NSEventTypeLeftMouseDown:
@@ -360,7 +360,7 @@ def main() -> None:
         if listening["on"]:
             listening["on"] = False
             audio_thread.submit(finish_recording, False)
-            print("[annulé : autre touche tapée]")
+            print("[cancelled: another key was typed]")
 
     if args.once:
         AppHelper.callAfter(on_press, args.once)
@@ -368,26 +368,26 @@ def main() -> None:
         if transcriber:
             def warmed(future) -> None:
                 if future.exception():
-                    print(f"[erreur] {transcriber.name} : {future.exception()}")
+                    print(f"[error] {transcriber.name}: {future.exception()}")
                 else:
-                    print(f"[{transcriber.name}] modèle prêt")
+                    print(f"[{transcriber.name}] model ready")
             stt_thread.submit(transcriber.warm_up).add_done_callback(warmed)
         if not accessibility_trusted():
-            print("[attention] Le raccourci global a besoin de l'autorisation Accessibilité pour ce terminal "
-                  "(Réglages Système > Confidentialité et sécurité > Accessibilité), puis relance.")
+            print("[warning] The global hotkey needs the Accessibility permission for this terminal "
+                  "(System Settings > Privacy & Security > Accessibility); then restart.")
         monitor = register_hotkey(args.hotkey, on_press,
                                   on_release if voice else None, on_cancel if voice else None)
         if monitor is None:
-            print("[erreur] Impossible d'installer le raccourci global.")
+            print("[error] Could not install the global hotkey.")
         NSEvent.addGlobalMonitorForEventsMatchingMask_handler_(
             NSEventMaskLeftMouseDown | NSEventMaskKeyDown, on_user_action)
-        how = "maintiens" if voice else "appuie sur"
-        print(f"Screen Tutor prêt : {how} {args.hotkey} ({args.stt}). Ctrl+C pour quitter.")
+        how = "hold" if voice else "press"
+        print(f"Screen Tutor ready: {how} {args.hotkey} ({args.stt}). Ctrl+C to quit.")
 
     def quit_now(*_) -> None:
         if speaker:
             speaker.stop()
-        print("\nAu revoir.")
+        print("\nBye.")
         os._exit(0)  # the STT thread and MLX would otherwise hold the exit
 
     signal.signal(signal.SIGINT, quit_now)
