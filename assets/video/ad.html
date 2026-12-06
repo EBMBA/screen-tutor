@@ -104,6 +104,7 @@
 <section class="scene" id="s3"></section>
 <section class="scene" id="s4"></section>
 <section class="scene" id="s5"></section>
+<section class="scene" id="s5b"></section>
 <section class="scene" id="s6"></section>
 <section class="scene" id="s7"></section>
 
@@ -113,13 +114,16 @@ const TEXT = {
     s1script: "Every team has", s1serif: "a Claire.", s1caps: "The one who knows how the software really works",
     n1: "How do I post a supplier invoice?", n2: "Which VAT code was it again?", n3: "Can you show me the month-end close?",
     n4: "Sorry… one more question!", again: "Again.", again2: "and again…",
-    s3script: "Record it", s3serif: "once.", voice: "“Always check the VAT code before you post.”",
+    s3script: "Record it", s3serif: "once.", voice: "“Training invoices: VAT code V0, cost center 6200.”",
     s4script: "Claude writes", s4serif: "the tutorial.",
     docTitle: "Post a supplier invoice", docBy: "Claire Martin · ERP · 4 steps",
     st1: "Open Supplier invoices", st2: "Enter the supplier and the amount", st3: "Check the VAT code",
-    tip: "the one people miss!", st4: "Click Post", saved: "Saved to the team library",
+    tip: "training: V0 + cost center 6200", st4: "Click Post", saved: "Saved to the team library",
     s5script: "Tom", s5serif: "follows it.",
-    cap1: "<b>Step 3 of 4</b> · Check the VAT code here. Claire’s tip: it’s the one people miss.",
+    cap1: "<b>Step 3 of 4</b> · A training invoice: Claire’s tutorial says VAT code V0.",
+    s5bscript: "Ask", s5bserif: "anytime.", tomq: "Which cost center for a training invoice?",
+    reply: "6200. That’s what Claire’s tutorial says.", card: "Post a supplier invoice", cardBy: "Claire Martin",
+    kb: "Team knowledge", tomValues: ["Globex Training", "05/12/2026", "€2,350.00", "V0 – exempt"],
     cap2: "<b>Step 4 of 4</b> · Now click Post.", cap3: "<b>Done</b> · Invoice posted. Well done, Tom!",
     shows: "It shows.", click: "You click.", learn: "You learn.",
     s6script: "One library", s6serif: "per team.", tags: ["Finance", "HR", "Sales"],
@@ -134,13 +138,16 @@ const TEXT = {
     n1: "Tu me montres comment saisir une facture ?", n2: "C’était quoi déjà, le code TVA ?",
     n3: "Et la clôture du mois, on fait comment ?", n4: "Désolé… encore une question !",
     again: "Encore.", again2: "et encore…",
-    s3script: "Enregistre-le", s3serif: "une fois.", voice: "« Vérifie toujours le code TVA avant de valider. »",
+    s3script: "Enregistre-le", s3serif: "une fois.", voice: "« Pour les formations : code TVA V0, centre de coût 6200. »",
     s4script: "Claude écrit", s4serif: "le tuto.",
     docTitle: "Saisir une facture fournisseur", docBy: "Claire Martin · ERP · 4 étapes",
     st1: "Ouvre Factures fournisseurs", st2: "Saisis le fournisseur et le montant", st3: "Vérifie le code TVA",
-    tip: "celui qu’on oublie !", st4: "Clique sur Valider", saved: "Ajouté à la bibliothèque de l’équipe",
+    tip: "formation : V0 + centre 6200", st4: "Clique sur Valider", saved: "Ajouté à la bibliothèque de l’équipe",
     s5script: "Tom", s5serif: "le suit.",
-    cap1: "<b>Étape 3 sur 4</b> · Vérifie le code TVA ici. L’astuce de Claire : c’est celui qu’on oublie.",
+    cap1: "<b>Étape 3 sur 4</b> · Une facture de formation : d’après le tuto de Claire, code TVA V0.",
+    s5bscript: "Demande", s5bserif: "à tout moment.", tomq: "Quel centre de coût pour une facture de formation ?",
+    reply: "6200, d’après le tuto de Claire.", card: "Saisir une facture fournisseur", cardBy: "Claire Martin",
+    kb: "Savoir de l’équipe", tomValues: ["Globex Formation", "05/12/2026", "2 350,00 €", "V0 – exonéré"],
     cap2: "<b>Étape 4 sur 4</b> · Clique maintenant sur Valider.", cap3: "<b>Terminé</b> · Facture validée. Bravo Tom !",
     shows: "Il montre.", click: "Tu cliques.", learn: "Tu apprends.",
     s6script: "Une bibliothèque", s6serif: "par équipe.", tags: ["Finance", "RH", "Ventes"],
@@ -155,14 +162,14 @@ const LANG = location.hash === "#fr" ? "fr" : "en";
 const L = TEXT[LANG];
 document.documentElement.lang = LANG;
 // the English timing, for previews; render.mjs gives the real one before the page loads
-const TIMING = window.TIMING || {"scenes": {"s1": 0, "s2": 6.5, "s3": 12.2, "s4": 20.0, "s5": 25.5, "s6": 38.9, "s7": 44.0},
+const TIMING = window.TIMING || {"scenes": {"s1": 0, "s2": 6.5, "s3": 12.2, "s4": 20.0, "s5": 25.5, "s5b": 38.9, "s6": 46.0, "s7": 51.1},
   "cues": {"intro": .7, "intro_end": 5.4, "explains": 7.7, "explains_end": 9.5, "again": 9.8, "again2": 10.6, "again_end": 11.4,
   "record": 12.6, "record_end": 17.9, "claire": 18.3, "claire_end": 20.6, "writes": 20.4, "writes_end": 24.5, "follow": 25.8,
   "follow_end": 29.9, "shows": 30.2, "shows_end": 32.6, "move": 32.8, "move_end": 34.7, "learns": 36.6, "learns_end": 38.0,
   "library": 39.4, "library_end": 43.0, "end": 44.5, "end_end": 47.4}, "duration": 49.4};
 const S = TIMING.scenes, C = TIMING.cues;
 window.DURATION = TIMING.duration;
-const ORDER = ["s1", "s2", "s3", "s4", "s5", "s6", "s7"];
+const ORDER = ["s1", "s2", "s3", "s4", "s5", "s5b", "s6", "s7"];
 const sceneEnd = id => { const i = ORDER.indexOf(id); return i < ORDER.length - 1 ? S[ORDER[i + 1]] : TIMING.duration + 1; };
 
 // ---------- people: flat, geometric, faceless, like screen-printed paper cut-outs ----------
@@ -280,6 +287,16 @@ add("s5", `<div class="caption" id="cap"></div>
     <span class="serif" id="tg1" style="font-size:52px">${L.shows}</span>
     <span class="script" id="tg2" style="font-size:64px;color:var(--coral)">${L.click}</span>
     <span class="serif" id="tg3" style="font-size:52px;color:var(--teal)">${L.learn}</span></div>`);
+
+// 5b. any day, Tom just asks: the answer comes from Claire's tutorial
+headline("s5b", "h5b", L.s5bscript, L.s5bserif, 30, [84, 116], ["var(--coral)", "var(--ink)"]);
+fig("s5b", "tom2", person(TOM), 40, 560, 420);
+add("s5b", `<div class="bubble l light" id="tq" style="left:330px;top:300px;background:var(--coral);border-color:var(--coral);max-width:560px;font-size:34px">${L.tomq}</div>
+  <div class="bubble r light" id="rp" style="left:420px;top:520px;background:var(--ink);border-color:var(--ink);max-width:600px;font-size:34px">
+    <span style="display:inline-block;width:26px;height:26px;border-radius:50%;border:5px solid var(--orange);vertical-align:-3px;margin-right:12px"></span>${L.reply}</div>
+  <div class="doc" id="card" style="left:560px;top:790px;width:430px;padding:22px 28px;transform:rotate(2deg)">
+    <div class="by" style="margin:0 0 6px">${L.cardBy}</div><div class="t" style="font-size:28px">${L.card}</div></div>
+  <div class="stamp" id="kbs" style="left:520px;top:700px">${L.kb}</div>`);
 
 // 6. the team library
 headline("s6", "h6", L.s6script, L.s6serif, 40, [70, 120]);
@@ -429,9 +446,9 @@ function render(t) {
   write($("h5a"), t, C.follow + .1, .5);
   stamp($("h5b"), t, C.follow + 1.2);
   rise($("tom"), t, s5 + .3);
-  ["erp2f0", "erp2f1", "erp2f2"].forEach((f, i) => field(f, L.values[i], 0, t));
+  ["erp2f0", "erp2f1", "erp2f2"].forEach((f, i) => field(f, L.tomValues[i], 0, t));
   const tap = C.move_end - .1;  // Tom clicks the VAT field as the narrator says "himself"
-  field("erp2f3", L.values[3], tap + .1, t);
+  field("erp2f3", L.tomValues[3], tap + .1, t);
   const ring = $("ring"), onPost = t >= tap + .5, appear = onPost ? tap + .5 : C.shows;
   const target = onPost ? { x: 665, y: 456, w: 220, h: 100 } : { x: 425, y: FY[3] - 48, w: 460, h: 96 };
   const k = back((t - appear) / .5), done = t > tap + 1.8;
@@ -446,6 +463,16 @@ function render(t) {
                     [[tap, 640, FY[3] - 8], [tap + 1.7, 770, 476]]);
   $("erp2post").style.background = t > tap + 1.7 ? "var(--forest)" : "#2F5D8C";
   stamp($("tg1"), t, C.learns); write($("tg2"), t, C.learns + .3, .5); stamp($("tg3"), t, C.learns + .8);
+
+  // 5b: ask anytime
+  const s5b = S.s5b;
+  write($("h5ba"), t, C.ask, .5);
+  stamp($("h5bb"), t, C.ask + .5);
+  rise($("tom2"), t, s5b + .2);
+  pop($("tq"), t, C.tomq - .1);
+  pop($("rp"), t, C.reply - .1);
+  rise($("card"), t, C.reply + .6, .5, 60, "rotate(2deg)");
+  stamp($("kbs"), t, C.reply_end + .3, "rotate(-7deg)");
 
   // 6: the library
   const s6 = S.s6;

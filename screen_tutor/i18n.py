@@ -8,7 +8,7 @@ MESSAGES = {
         "looking": "Je regarde ton écran…",
         "looking_step": "Je regarde…",
         "heard_nothing": "Je n'ai rien entendu.",
-        "checking_manual": "Je vérifie dans le manuel…",
+        "checking_manual": "Je vérifie…",
         "mic_unavailable": "Micro indisponible : {error}",
         "mic_dead": "Le micro « {mic} » ne renvoie aucun son. Vérifie qu'il est bien connecté à ce Mac "
                     "(Réglages Système > Son > Entrée), ou lance l'app avec --mic MacBook.",
@@ -83,7 +83,7 @@ MESSAGES = {
         "looking": "Looking at your screen…",
         "looking_step": "Looking…",
         "heard_nothing": "I didn't hear anything.",
-        "checking_manual": "Let me check the manual…",
+        "checking_manual": "Let me check…",
         "mic_unavailable": "Microphone unavailable: {error}",
         "mic_dead": "The microphone “{mic}” sends no sound. Check that it is connected to this Mac "
                     "(System Settings > Sound > Input), or start the app with --mic MacBook.",

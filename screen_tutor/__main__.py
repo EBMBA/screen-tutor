@@ -88,6 +88,8 @@ def main() -> None:
     parser.add_argument("--author", help="author name written in recorded tutorials")
     parser.add_argument("--skills", metavar="DIR",
                         help="with --record: folder for the skill (default: next to the tutorial)")
+    parser.add_argument("--library", metavar="DIR",
+                        help="the team's tutorials Claude may draw on (default: ~/Documents/Screen Tutor/Tutorials)")
     parser.add_argument("--app", action="store_true", help="open the Mac window (library, play, record)")
     parser.add_argument("--no-skill", action="store_true",
                         help="with --record: write only the tutorial, not the Claude skill (SKILL.md)")
@@ -121,7 +123,10 @@ def main() -> None:
                 print(f"[manual] {name}: {exc}")
 
     threading.Thread(target=prepare_manuals, daemon=True).start()
-    brain = ClaudeSessionBrain(model=args.model, manuals=CACHE, system_prompt=tutor_prompt(args.language))
+    from .library import TUTORIALS
+    library = Path(args.library).expanduser() if args.library else TUTORIALS
+    brain = ClaudeSessionBrain(model=args.model, manuals=CACHE, library=library,
+                               system_prompt=tutor_prompt(args.language))
     # A playable tutorial: its steps stay in Claude's context, with the step reached so far.
     course = {"tutorial": None, "step": 0, "started": False}
     if args.tutorial:

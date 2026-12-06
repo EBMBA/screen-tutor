@@ -53,6 +53,13 @@ une icône ou une procédure, cherche-y avec Grep, en anglais, avec les termes e
 puis lis seulement le passage utile. Deux recherches au plus, et seulement en cas de doute : pour une
 question simple, réponds directement. Si tu cherches, fais-le AVANT d'écrire ta réponse.
 
+Savoir de l'équipe : des collègues ont enregistré des tutos de leur façon de faire (la liste, avec le chemin
+de chaque fichier, est jointe à la fiche de l'application). Quand une question porte sur une tâche qu'un de ces
+tutos couvre, même dans une autre app que celle à l'écran (un ERP dans le navigateur, par exemple), lis-le avec
+Read AVANT de répondre et suis la méthode de l'équipe, ses règles et ses astuces, en l'adaptant au cas réel que
+tu vois (autre fournisseur, autres montants, autre client). Dis d'où ça vient en quelques mots
+(« d'après le tuto de Claire »). Ces tutos priment sur tes habitudes générales, jamais sur ce que tu vois à l'écran.
+
 Ta réponse commence TOUJOURS par une ligne de pointage, puis le texte parlé à la ligne suivante :
 - si un contrôle précis à l'écran est la réponse : POINT x y libellé
   (x et y = centre du contrôle, en pixels de la capture, depuis le coin haut gauche ;
@@ -121,8 +128,31 @@ class Brain(Protocol):
 MAX_MENU_CHARS = 30_000
 
 
-def app_knowledge(app: str) -> str:
-    """The app's hand-written profile, plus its real menu bar read live from the installed version."""
+MAX_TEAM_TUTORIALS = 80
+
+
+def team_knowledge(app: str, folder: Path | None) -> str:
+    """The team's recorded tutorials, by title, app and author, with the path Claude reads one from."""
+    if not folder or not folder.is_dir():
+        return ""
+    from .library import scan
+
+    entries = [e for e in scan(folder) if e.tutorial][:MAX_TEAM_TUTORIALS]
+    if not entries:
+        return ""
+    key = app.lower()
+
+    def here(entry) -> bool:
+        name = entry.tutorial.app.lower().strip()
+        return bool(name) and (name in key or key in name or name.split()[0] in key)
+
+    lines = [f"- « {e.title} » ({e.app or 'app non précisée'}), par {e.author or 'auteur inconnu'} : {e.path}"
+             + (" ← pour cette app" if here(e) else "") for e in entries]
+    return "Tutos de l'équipe (lis celui qui correspond à la question avec Read) :\n" + "\n".join(lines)
+
+
+def app_knowledge(app: str, library: Path | None = None) -> str:
+    """The app's hand-written profile, its real menu bar read live, and what the team recorded."""
     parts = []
     if profile := profile_for(app):
         parts.append(profile)
@@ -136,6 +166,8 @@ def app_knowledge(app: str) -> str:
     if (manual := manual_for(app)) and (CACHE / manual[0] / ".extracted.json").exists():
         parts.append(f"Manuel officiel de la version installée : dossier ./{manual[0]}/ "
                      "(un sous-dossier par chapitre, un fichier par section).")
+    if team := team_knowledge(app, library):
+        parts.append(team)
     return "\n\n".join(parts)
 
 
@@ -238,13 +270,15 @@ class ClaudeSessionBrain:
 
     def __init__(self, model: str | None = None, timeout: float = 90,
                  system_prompt: str = SYSTEM_PROMPT, max_turns: int = MAX_TURNS,
-                 manuals: Path | None = None):
+                 manuals: Path | None = None, library: Path | None = None):
         self.model = model or os.environ.get("SCREEN_TUTOR_MODEL")
         self.timeout = timeout
         self.system_prompt = system_prompt
         self.max_turns = max_turns
         # With a manuals folder, Claude may search it (read-only tools, confined to that folder).
         self.manuals = manuals
+        # The team's tutorials: Claude may read them too (same read-only tools).
+        self.library = library if library and library.is_dir() else None
         self._proc: subprocess.Popen | None = None
         self._events: queue.Queue = queue.Queue()
         self._lock = threading.Lock()
@@ -273,6 +307,8 @@ class ClaudeSessionBrain:
         ]
         if self.manuals:
             cmd += ["--allowedTools", *MANUAL_TOOLS.split(",")]
+            if self.library:
+                cmd += ["--add-dir", str(self.library)]
         if self.model:
             cmd += ["--model", self.model]
         return cmd
@@ -338,7 +374,7 @@ class ClaudeSessionBrain:
             # What we know about the app goes in once per conversation, the first time it shows up.
             if app not in self._profiled_apps:
                 self._profiled_apps.add(app)
-                if knowledge := app_knowledge(app):
+                if knowledge := app_knowledge(app, self.library):
                     text = f"[Fiche de l'application {app}, à garder pour toute la conversation]\n{knowledge}\n\n{text}"
             if self.context and not self._context_sent:
                 self._context_sent = True

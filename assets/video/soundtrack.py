@@ -18,41 +18,48 @@ import numpy as np
 HERE = Path(__file__).parent
 CACHE = HERE / ".cache"
 RATE = 48000
-NARRATOR, CLAIRE = "ryan", "serena"
+NARRATOR, CLAIRE, TOM, TUTOR = "ryan", "serena", "aiden", "vivian"
 INSTRUCT = {
     NARRATOR: "Warm, calm and confident narrator of a short product film, with a gentle smile in the voice.",
     CLAIRE: "A friendly, experienced colleague giving a practical tip, relaxed and kind.",
+    TOM: "A young new colleague asking a quick practical question, curious and relaxed.",
+    TUTOR: "A warm, clear and helpful assistant answering briefly, with a smile.",
 }
 
 # scene: (minimum length, pause before the first line, hold after the last line)
 SCENES = {
-    "s1": (5.0, 0.7, 1.0), "s2": (5.6, 1.2, 0.8), "s3": (6.5, 0.4, 0.7), "s4": (5.4, 0.4, 1.0),
-    "s5": (8.0, 0.3, 0.8), "s6": (4.6, 0.5, 0.9), "s7": (5.0, 0.5, 2.0),
+    "s1": (5.0, 0.6, 0.6), "s2": (4.8, 2.6, 0.7), "s3": (6.5, 0.4, 0.7), "s4": (5.4, 0.4, 1.0),
+    "s5": (8.0, 0.3, 0.6), "s5b": (6.0, 0.3, 1.8), "s6": (4.6, 0.5, 0.9), "s7": (5.0, 0.5, 2.0),
 }
 # (scene, cue, speaker, pause after, English, French)
 LINES = [
     ("s1", "intro", NARRATOR, 0.0, "Every team has a Claire. The one who knows how the software really works.",
      "Chaque équipe a sa Claire. Celle qui sait vraiment comment marche le logiciel."),
-    ("s2", "explains", NARRATOR, 0.3, "So every day, she explains it.", "Alors, chaque jour, elle réexplique."),
     ("s2", "again", NARRATOR, 0.0, "Again… and again.", "Encore… et encore."),
     ("s3", "record", NARRATOR, 0.4, "With Screen Tutor, Claire does it once, explaining it out loud.",
      "Avec Screen Tutor, Claire le fait une fois, en l'expliquant à voix haute."),
-    ("s3", "claire", CLAIRE, 0.0, "Always check the VAT code before you post.",
-     "Vérifie toujours le code TVA avant de valider."),
+    ("s3", "claire", CLAIRE, 0.0, "Training invoices: tax code V-zero, cost center sixty-two hundred.",
+     "Pour les formations : code TVA V zéro, centre de coût six mille deux cents."),
     ("s4", "writes", NARRATOR, 0.0, "Claude turns her clicks and her words into a step-by-step tutorial.",
      "Claude transforme ses clics et ses mots en tuto, étape par étape."),
-    ("s5", "follow", NARRATOR, 0.3, "Then Tom, the new hire, follows it in the real software.",
-     "Ensuite, Tom, le nouvel arrivant, le suit dans le vrai logiciel."),
-    ("s5", "shows", NARRATOR, 0.2, "Screen Tutor shows him where to click.", "Screen Tutor lui montre où cliquer."),
-    ("s5", "move", NARRATOR, 1.9, "He makes the move himself.", "C'est lui qui fait le geste."),
+    ("s5", "follow", NARRATOR, 0.3, "Then Tom, the new hire, follows it on his own invoices.",
+     "Ensuite, Tom, le nouvel arrivant, le suit sur ses propres factures."),
+    ("s5", "shows", NARRATOR, 0.2, "Screen Tutor adapts to his case, and shows him where to click.",
+     "Screen Tutor s'adapte à son vrai dossier, et lui montre où cliquer."),
+    ("s5", "move", NARRATOR, 1.7, "He makes the move himself.", "C'est lui qui fait le geste."),
     ("s5", "learns", NARRATOR, 0.0, "So he learns.", "Alors, il apprend."),
+    ("s5b", "ask", NARRATOR, 0.3, "And any day, he can just ask.", "Et chaque jour, il peut simplement demander."),
+    ("s5b", "tomq", TOM, 0.3, "Which cost center for a training invoice?",
+     "Quel centre de coût pour une facture de formation ?"),
+    ("s5b", "reply", TUTOR, 0.0, "Sixty-two hundred. That's what Claire's tutorial says.",
+     "Six mille deux cents, d'après le tuto de Claire."),
     ("s6", "library", NARRATOR, 0.0, "One library per team: finance, HR, sales.",
      "Une bibliothèque par équipe : finance, RH, ventes."),
     ("s7", "end", NARRATOR, 0.0, "Screen Tutor. Record it once. Teach everyone.",
      "Screen Tutor. Enregistre une fois. Transmets à tous."),
 ]
 # when Claire speaks, at the earliest (the cursor has reached the VAT field by then)
-EARLIEST = {"claire": 3.4}
+EARLIEST = {"claire": 3.4, "tomq": 1.6}
 
 
 def read_wav(path: Path) -> np.ndarray:
@@ -70,6 +77,10 @@ def write_wav(path: Path, audio: np.ndarray, channels: int = 1) -> None:
         f.writeframes((np.clip(audio, -1, 1) * 32767).astype(np.int16).tobytes())
 
 
+def expected_length(text: str) -> float:
+    return 0.068 * len(text) + 0.6  # seconds, at the model's own pace
+
+
 def voice_lines(lang: str) -> dict[str, np.ndarray]:
     """Each line once; a line already spoken is reused (delete .cache to say it again)."""
     folder = CACHE / f"vo-{lang}"
@@ -79,18 +90,18 @@ def voice_lines(lang: str) -> dict[str, np.ndarray]:
         text = fr if lang == "fr" else en
         path = folder / f"{cue}.wav"
         meta = folder / f"{cue}.txt"
-        too_long = path.exists() and len(read_wav(path)) / RATE > (0.075 * len(text) + 0.8) * 1.45
+        too_long = path.exists() and len(read_wav(path)) / RATE > expected_length(text) * 1.3
         if not path.exists() or meta.read_text() != f"{speaker}|{text}" or too_long:
             if model is None:
                 from mlx_audio.tts.utils import load_model
                 model = load_model("mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-bf16")
-            expected = 0.075 * len(text) + 0.8  # seconds; the model sometimes rambles on, so try again
+            expected = expected_length(text)  # the model sometimes rambles on or pauses: then try again
             for attempt in range(6):
                 chunks = model.generate_custom_voice(
                     text=text, speaker=speaker, language="French" if lang == "fr" else "English",
                     instruct=INSTRUCT[speaker], temperature=0.7, max_tokens=int(12 * expected * 1.8) + 12)
                 audio = np.concatenate([np.asarray(c.audio, dtype=np.float32) for c in chunks])
-                if len(audio) / model.sample_rate <= expected * 1.45:
+                if len(audio) / model.sample_rate <= expected * 1.3:
                     break
                 print(f"[voice] {cue}: {len(audio) / model.sample_rate:.1f} s, too long, again")
             with wave.open(str(path), "wb") as f:
@@ -215,7 +226,10 @@ def effects(duration: float, cues: dict, scenes: dict) -> np.ndarray:
     place(track, click_sound(), click_at)
     place(track, click_sound(), click_at + 1.7)
     place(track, chime(note(81)), click_at + 1.8, 0.6)
-    for scene in ("s1", "s2", "s3", "s4", "s5", "s6", "s7"):  # headlines stamped on screen
+    place(track, pop_sound(700), cues["tomq"] - 0.1, 0.8)
+    place(track, pop_sound(820), cues["reply"] - 0.1, 0.8)
+    place(track, stamp_sound(), cues["reply_end"] + 0.3, 0.6)
+    for scene in ("s1", "s2", "s3", "s4", "s5", "s5b", "s6", "s7"):  # headlines stamped on screen
         place(track, stamp_sound(), scenes[scene] + 0.35, 0.45)
     return track
 

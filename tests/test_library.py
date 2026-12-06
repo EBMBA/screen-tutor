@@ -86,3 +86,17 @@ def test_every_message_formats_in_both_languages():
         for name, text in MESSAGES[language].items():
             if isinstance(text, str):
                 t(name, **{k: v for k, v in values.items() if "{" + k + "}" in text})
+
+
+def test_claude_is_told_about_the_team_tutorials(tmp_path):
+    from screen_tutor.brain import ClaudeSessionBrain, team_knowledge
+
+    (tmp_path / "invoice.tutor.md").write_text(TUTORIAL)
+    text = team_knowledge("SAP S/4HANA", tmp_path)
+    assert "« Post a supplier invoice » (SAP S/4HANA), par Claire" in text
+    assert str(tmp_path / "invoice.tutor.md") in text and "pour cette app" in text
+    assert "pour cette app" not in team_knowledge("Safari", tmp_path)  # listed anyway: the ERP may run in a browser
+    assert team_knowledge("Safari", tmp_path / "missing") == ""
+    brain = ClaudeSessionBrain(manuals=tmp_path, library=tmp_path)
+    cmd = brain._command()
+    assert cmd[cmd.index("--add-dir") + 1] == str(tmp_path)

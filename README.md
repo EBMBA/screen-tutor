@@ -75,7 +75,8 @@ This builds `Screen Tutor.app` from your checkout (after `uv sync --extra all`) 
 - **Ask for help**: starts the voice tutor; hold Right Option and ask about any software.
 - **Record a tutorial**: you have 5 seconds to switch to the software, then do the task as usual, holding Right Option to explain a step out loud. Come back to Screen Tutor (its Dock icon) and click **Finish recording**: Claude writes the tutorial (and a Claude skill) into the library.
 - **Add a tutorial**: from a `.tutor.md` file or a link.
-- **Team tutorials**: double-click one to follow it. **Share…** sends the file by Mail, AirDrop or Messages; anyone with Screen Tutor can play it.
+- **Team tutorials**: double-click one to follow it on your own case: Screen Tutor adapts to what is really on your screen (another supplier, other amounts). **Share…** sends the file by Mail, AirDrop or Messages; anyone with Screen Tutor can play it.
+- **Team knowledge**: the library is also what Claude knows. Ask any day ("Which cost center for a training invoice?") and it reads the matching tutorial, follows your team's way of doing it and says whose tutorial it comes from. `--library DIR` points it at another folder.
 
 The library is the folder `~/Documents/Screen Tutor/Tutorials` (skills go to `~/Documents/Screen Tutor/Skills`): put it in a shared drive folder (iCloud, OneDrive, Google Drive…) by moving it and leaving a symlink, or set `SCREEN_TUTOR_HOME` to share the whole folder. The window shows what the tutor is doing in plain words, and stays in the menu bar and the Dock while you work in the other app. Grant Screen Recording, Accessibility and Microphone to **Screen Tutor** when macOS asks (if System Settings lists Python or your terminal instead, grant them there).
 
@@ -125,7 +126,7 @@ At each question, the atlas icons present on screen are found by pixel compariso
 
 ## App knowledge and pointing
 
-- **Official manual**: for Resolve, the 21.1 manual installed with the app (4,351 pages) is converted to text on first launch (~12 s, once, in `~/Library/Caches/screen-tutor/manuals`). Claude searches it itself, in English, only when in doubt; you then hear "Let me check the manual" (5 to 10 s more).
+- **Official manual**: for Resolve, the 21.1 manual installed with the app (4,351 pages) is converted to text on first launch (~12 s, once, in `~/Library/Caches/screen-tutor/manuals`). Claude searches it itself, in English, only when in doubt; you then hear "Let me check…" (5 to 10 s more).
 - **Real menus**: at the first question about an app, Screen Tutor reads its menu bar through macOS Accessibility (every path of the installed version, ~0.5 s) and gives it to Claude. It quotes exact paths ("View > Bypass Color and Fusion > Bypass All Grades") instead of guessing them. This works for any app.
 - **Profiles** (`screen_tutor/profiles.py`): a short sheet per app, today DaVinci Resolve 21.1 (pages, Color page layout, safe shortcuts).
 - **Two-look pointing**: Claude points on the whole capture; a second Claude session looks at a sharp close-up (full Retina resolution) of that area and puts the circle at the exact center of the control. The circle shows only if both looks agree (less than 20 points apart): no circle rather than a wrong one.
