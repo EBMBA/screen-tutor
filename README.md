@@ -10,6 +10,12 @@ It only guides you: you do the clicking. Many AI tools do the work in your place
 
 Built first for DaVinci Resolve (app profile, official manual, icon atlas), it works with any macOS app. It speaks English or French.
 
+**For teams.** The colleague who knows how the ERP really works records a task once, explaining it out loud; Claude turns it into a step-by-step tutorial. A new hire then follows it in the real software, guided by Screen Tutor. Finance, HR, sales, operations: every know-how becomes something anyone can replay, from a Mac app that needs no terminal.
+
+<p align="center">
+  <img src="assets/app-window.png" alt="The Screen Tutor window: ask for help, record a tutorial, add a tutorial, and the team's tutorial library" width="760">
+</p>
+
 ## Requirements
 
 - An **Apple Silicon** Mac (the local speech engines run on MLX), macOS 14 or later.
@@ -55,6 +61,23 @@ The first launch downloads the local models (once, a few minutes).
 **Language**: the conversation follows your macOS language (French if macOS is in French, English otherwise). Force it with `--language en` or `--language fr` (or `SCREEN_TUTOR_LANGUAGE`). It sets Claude's answers, the captions, the typed-question dialog, how timecodes are read aloud and the speech-recognition language. If you speak another language, Claude answers in yours.
 
 **Several screens**: Screen Tutor looks at the screen under your mouse when you press the key, and shows the circle and caption there. During a tutorial it follows the screen you just clicked on.
+
+## The Mac app
+
+For people who never open a terminal: a window with three big buttons and the team's tutorial library.
+
+```bash
+scripts/make-app.sh --install
+```
+
+This builds `Screen Tutor.app` from your checkout (after `uv sync --extra all`) and copies it to `/Applications`. Open it from Launchpad or the Dock; `uv run screen-tutor --app` opens the same window without building anything.
+
+- **Ask for help**: starts the voice tutor; hold Right Option and ask about any software.
+- **Record a tutorial**: you have 5 seconds to switch to the software, then do the task as usual, holding Right Option to explain a step out loud. Come back to Screen Tutor (its Dock icon) and click **Finish recording**: Claude writes the tutorial (and a Claude skill) into the library.
+- **Add a tutorial**: from a `.tutor.md` file or a link.
+- **Team tutorials**: double-click one to follow it. **Share…** sends the file by Mail, AirDrop or Messages; anyone with Screen Tutor can play it.
+
+The library is the folder `~/Documents/Screen Tutor/Tutorials` (skills go to `~/Documents/Screen Tutor/Skills`): put it in a shared drive folder (iCloud, OneDrive, Google Drive…) by moving it and leaving a symlink, or set `SCREEN_TUTOR_HOME` to share the whole folder. The window shows what the tutor is doing in plain words, and stays in the menu bar and the Dock while you work in the other app. Grant Screen Recording, Accessibility and Microphone to **Screen Tutor** when macOS asks (if System Settings lists Python or your terminal instead, grant them there).
 
 ## Latency
 
@@ -174,13 +197,16 @@ uv run pytest
 - `screen_tutor/tutorial.py`: the `*.tutor.md` format and what Claude keeps in mind while playing one.
 - `screen_tutor/i18n.py`: captions and messages in English and French.
 - `screen_tutor/ui.py`: the typed-question dialog.
+- `screen_tutor/app.py`: the Mac window (library, help, play, record), its menu-bar and Dock menus.
+- `screen_tutor/library.py`: the tutorial library, the engine child process, and its log turned into plain-words status.
+- `scripts/make-app.sh`: builds `Screen Tutor.app` around this checkout.
 - `screen_tutor/__main__.py`: AppKit loop on the main thread; microphone, transcription, voice and Claude each on their own thread.
 
 The prompts sent to Claude are written in French; they tell it which language to answer in.
 
 ## Brand
 
-Logo, animation and sharing visuals live in [`assets/`](assets/BRAND.md), with the story behind them, the palette and the files to use.
+Logo, animation and sharing visuals live in [`assets/`](assets/BRAND.md), with the story behind them, the palette and the files to use. The product ad (`assets/share/screen-tutor-ad.mp4`, and `-fr`) is rendered from [`assets/video/ad.html`](assets/video/ad.html) by `node assets/video/render.mjs [fr]`.
 
 ## License
 

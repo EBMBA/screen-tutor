@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html>
+<!--
+  Screen Tutor product ad, 1080x1080, 39 s. Every frame is a pure function of time:
+  render.mjs calls render(t) for each frame and screenshots it. Open it in a browser to preview
+  (it plays in real time); add #fr for the French version.
+-->
+<head>
+<meta charset="utf-8">
+<title>Screen Tutor ad</title>
+<style>
+  :root { --paper:#EFE8DC; --ink:#1E3557; --teal:#3D7A80; --coral:#EC6447; --orange:#F29A3A; --pink:#EE9C97;
+          --forest:#3F6B4A; --mustard:#E2B046; --sage:#86AE9F; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1080px; height: 1080px; overflow: hidden; background: var(--paper); }
+  body { font-family: "Avenir Next", Avenir, "Helvetica Neue", sans-serif; color: var(--ink); position: relative; }
+  .scene { position: absolute; inset: 0; opacity: 0; }
+  .h { font-family: Futura, "Avenir Next", sans-serif; font-weight: 500; letter-spacing: -0.5px; }
+  .center { position: absolute; left: 0; right: 0; text-align: center; }
+  .kicker { font-weight: 700; letter-spacing: 6px; font-size: 22px; color: var(--teal); }
+  .coral { color: var(--coral); }
+  .teal { color: var(--teal); }
+  #grain { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; opacity: .55; z-index: 50; }
+
+  /* avatars and chat bubbles */
+  .avatar { position: absolute; width: 150px; height: 150px; border-radius: 50%; background: var(--coral);
+            color: white; font: 600 64px Futura, sans-serif; display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 0 0 14px rgba(238,156,151,.45); }
+  .who { position: absolute; font-weight: 600; font-size: 24px; color: var(--teal); text-align: center; width: 260px; }
+  .bubble { position: absolute; background: white; border-radius: 26px; padding: 22px 28px; font-size: 27px; font-weight: 500;
+            box-shadow: 0 10px 30px rgba(30,53,87,.12); max-width: 430px; line-height: 1.25; }
+  .bubble small { display: block; font-size: 18px; font-weight: 700; color: var(--teal); margin-bottom: 6px; letter-spacing: .5px; }
+
+  /* the generic ERP window */
+  .erp { position: absolute; left: 90px; top: 300px; width: 900px; height: 590px; background: #FBFAF7; border-radius: 18px;
+         box-shadow: 0 30px 70px rgba(30,53,87,.22); overflow: hidden; font-family: "Helvetica Neue", sans-serif; }
+  .erp .bar { height: 50px; background: #E6E1D8; display: flex; align-items: center; padding-left: 20px; gap: 9px;
+              font-size: 19px; color: #6B6B6B; font-weight: 500; }
+  .erp .bar i { width: 14px; height: 14px; border-radius: 50%; background: #D3CCC0; display: inline-block; }
+  .erp .bar span { margin-left: 16px; }
+  .erp .side { position: absolute; left: 0; top: 50px; bottom: 0; width: 220px; background: #2B3A4F; padding-top: 24px; }
+  .erp .side div { color: #B8C2D0; font-size: 19px; padding: 14px 26px; }
+  .erp .side .on { background: #3B4C64; color: white; font-weight: 600; border-left: 5px solid var(--sage); }
+  .erp .main { position: absolute; left: 260px; top: 88px; right: 40px; }
+  .erp h3 { font-size: 30px; font-weight: 600; color: #22304A; margin-bottom: 26px; }
+  .erp .row { display: flex; align-items: center; margin-bottom: 20px; }
+  .erp label { width: 190px; font-size: 20px; color: #5A6473; }
+  .erp .field { flex: 1; height: 50px; border: 2px solid #D8D3CA; border-radius: 9px; background: white; font-size: 21px;
+                display: flex; align-items: center; padding: 0 16px; color: #22304A; position: relative; }
+  .erp .field.empty { color: #A5A09A; }
+  .erp .field.select::after { content: "▾"; position: absolute; right: 16px; color: #8A8F98; }
+  .erp .post { position: absolute; right: 40px; bottom: 40px; width: 170px; height: 56px; border-radius: 10px; background: #2F5D8C;
+               color: white; font-size: 22px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+  .rec { position: absolute; right: 22px; top: 11px; background: var(--coral); color: white; font: 700 17px "Avenir Next", sans-serif;
+         padding: 5px 13px 5px 30px; border-radius: 20px; letter-spacing: 1px; }
+  .rec::before { content: ""; position: absolute; left: 11px; top: 10px; width: 11px; height: 11px; border-radius: 50%; background: white; }
+
+  /* Screen Tutor's own marks on top of the software */
+  .ring { position: absolute; border: 6px solid var(--coral); border-radius: 50%; box-shadow: 0 0 0 16px rgba(238,156,151,.42); }
+  .caption { position: absolute; left: 50%; transform: translateX(-50%); top: 912px; width: 900px; background: rgba(30,53,87,.94);
+             color: white; border-radius: 20px; padding: 20px 26px; font: 500 24px "Avenir Next", sans-serif; line-height: 1.3; z-index: 5; }
+  .caption b { color: var(--orange); }
+  .cursor { position: absolute; width: 38px; height: 50px; z-index: 20; }
+  .click { position: absolute; width: 80px; height: 80px; margin: -40px 0 0 -40px; border-radius: 50%; border: 5px solid var(--coral); z-index: 19; opacity: 0; }
+  .voice { position: absolute; background: var(--ink); color: white; border-radius: 26px; padding: 20px 28px 20px 78px; font-size: 26px;
+           font-weight: 500; max-width: 560px; line-height: 1.3; box-shadow: 0 16px 40px rgba(30,53,87,.25); z-index: 21; }
+  .voice svg { position: absolute; left: 26px; top: 50%; margin-top: -18px; }
+
+  /* the written tutorial */
+  .doc { position: absolute; left: 150px; top: 300px; width: 780px; background: white; border-radius: 22px; padding: 44px 50px;
+         box-shadow: 0 30px 70px rgba(30,53,87,.18); }
+  .doc .t { font: 500 36px Futura, sans-serif; }
+  .doc .by { color: var(--teal); font-size: 21px; font-weight: 600; margin: 8px 0 30px; }
+  .step { display: flex; gap: 20px; align-items: flex-start; margin-bottom: 22px; font-size: 26px; font-weight: 500; opacity: 0; }
+  .step .n { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: white; font: 600 22px Futura, sans-serif;
+             display: flex; align-items: center; justify-content: center; margin-top: -4px; }
+  .step .tip { display: block; color: var(--coral); font-style: italic; font-size: 22px; margin-top: 6px; }
+  .saved { position: absolute; left: 0; right: 0; top: 900px; text-align: center; font-size: 26px; font-weight: 600; color: var(--forest); opacity: 0; }
+
+  .shot { position: absolute; left: 50%; width: 1000px; margin-left: -500px; top: 330px; }
+  .logo { position: absolute; left: 50%; width: 300px; margin-left: -150px; top: 150px; }
+</style>
+</head>
+<body>
+
+<svg id="grain" width="1080" height="1080"><filter id="g"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="3" stitchTiles="stitch"/>
+<feColorMatrix values="0 0 0 0 .12  0 0 0 0 .10  0 0 0 0 .08  0 0 0 .2 0"/></filter><rect width="100%" height="100%" filter="url(#g)"/></svg>
+
+<!-- 1. the person who knows -->
+<section class="scene" id="s1">
+  <div class="center kicker" id="s1k" style="top:250px" data-t="kicker"></div>
+  <div class="center h" id="s1a" style="top:335px;font-size:78px;white-space:nowrap" data-t="s1a"></div>
+  <div class="center h coral" id="s1b" style="top:455px;font-size:44px;padding:0 70px;line-height:1.25" data-t="s1b"></div>
+  <div class="avatar" id="s1av" style="left:465px;top:690px">C</div>
+</section>
+
+<!-- 2. explained again and again -->
+<section class="scene" id="s2">
+  <div class="avatar" style="left:465px;top:430px">C</div>
+  <div class="who" style="left:410px;top:604px" data-t="who"></div>
+  <div class="bubble" id="b1" style="left:60px;top:140px"><small data-t="n1"></small><span data-t="q1"></span></div>
+  <div class="bubble" id="b2" style="left:600px;top:200px"><small data-t="n2"></small><span data-t="q2"></span></div>
+  <div class="bubble" id="b3" style="left:70px;top:690px"><small data-t="n3"></small><span data-t="q3"></span></div>
+  <div class="bubble" id="b4" style="left:620px;top:660px"><small data-t="n4"></small><span data-t="q4"></span></div>
+  <div class="center h" id="s2a" style="top:930px;font-size:44px"><span data-t="s2a"></span> <span class="coral" id="ag1" data-t="again1"></span> <span class="coral" id="ag2" data-t="again2"></span></div>
+</section>
+
+<!-- 3. record it once -->
+<section class="scene" id="s3">
+  <div class="center h" style="top:110px;font-size:76px" data-t="s3a"></div>
+  <div class="center h teal" style="top:210px;font-size:34px" data-t="s3b"></div>
+  <div class="erp" id="erp1"></div>
+  <div class="voice" id="voice" style="left:300px;top:200px">
+    <svg width="34" height="36" viewBox="0 0 34 36"><rect x="10" y="1" width="14" height="22" rx="7" fill="#EE9C97"/>
+    <path d="M4 17a13 13 0 0 0 26 0M17 30v5" stroke="#EE9C97" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+    <span data-t="voice"></span>
+  </div>
+</section>
+
+<!-- 4. Claude writes the tutorial -->
+<section class="scene" id="s4">
+  <div class="center h" style="top:110px;font-size:76px" data-t="s4a"></div>
+  <div class="center h teal" style="top:210px;font-size:34px" data-t="s4b"></div>
+  <div class="doc">
+    <div class="t" data-t="docTitle"></div>
+    <div class="by" data-t="docBy"></div>
+    <div class="step" id="st1"><span class="n">1</span><span data-t="st1"></span></div>
+    <div class="step" id="st2"><span class="n">2</span><span data-t="st2"></span></div>
+    <div class="step" id="st3"><span class="n">3</span><span><span data-t="st3"></span><span class="tip" data-t="tip"></span></span></div>
+    <div class="step" id="st4"><span class="n">4</span><span data-t="st4"></span></div>
+  </div>
+  <div class="saved" id="saved" data-t="saved"></div>
+</section>
+
+<!-- 5. the new hire follows it -->
+<section class="scene" id="s5">
+  <div class="center h" style="top:110px;font-size:70px" data-t="s5a"></div>
+  <div class="center h coral" style="top:205px;font-size:40px" data-t="s5b"></div>
+  <div class="erp" id="erp2"></div>
+  <div class="center h" id="s5c" style="top:925px;font-size:46px"><span data-t="shows"></span> <span class="coral" data-t="click"></span> <span class="teal" data-t="learn"></span></div>
+</section>
+
+<!-- 6. the team library -->
+<section class="scene" id="s6">
+  <div class="center h" style="top:120px;font-size:68px" data-t="s6a"></div>
+  <div class="center h teal" style="top:215px;font-size:34px" data-t="s6b"></div>
+  <img class="shot" id="shot" alt="">
+</section>
+
+<!-- 7. end card -->
+<section class="scene" id="s7">
+  <img class="logo" src="../logo.svg" alt="">
+  <div class="center h" style="top:480px;font-size:84px">Screen Tutor</div>
+  <div class="center h" style="top:600px;font-size:46px"><span data-t="end1"></span> <span class="coral" data-t="end2"></span></div>
+  <div class="center" style="top:740px;font-size:27px;font-weight:600;color:var(--teal)" data-t="end3"></div>
+  <div class="center" style="top:800px;font-size:30px;font-weight:700;letter-spacing:.5px">github.com/EBMBA/screen-tutor</div>
+</section>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+  <symbol id="arrow" viewBox="0 0 38 50"><path d="M3 3 L3 40 L13 31 L20 47 L27 44 L20 28 L34 28 Z" fill="#1E3557" stroke="white" stroke-width="3" stroke-linejoin="round"/></symbol>
+</defs></svg>
+
+<script>
+const TEXT = {
+  en: {
+    kicker: "FINANCE · HR · SALES · OPS",
+    s1a: "Every team has a Claire.", s1b: "The one who knows how the ERP really works.",
+    who: "Claire · Finance",
+    n1: "TOM, NEW HIRE", q1: "How do I post a supplier invoice?",
+    n2: "SARAH", q2: "Which VAT code was it again?",
+    n3: "MEHDI", q3: "Can you show me the month-end close?",
+    n4: "TOM", q4: "Sorry, one more question…",
+    s2a: "So she explains it.", again1: "Again.", again2: "And again.",
+    s3a: "Record it once.", s3b: "Claire does the task. Screen Tutor watches.",
+    voice: "“Always check the VAT code before you post.”",
+    s4a: "Claude writes the tutorial.", s4b: "Her clicks and her words, step by step.",
+    docTitle: "Post a supplier invoice", docBy: "by Claire Martin · ERP · 4 steps",
+    st1: "Open Supplier invoices", st2: "Enter the supplier and the amount", st3: "Check the VAT code",
+    tip: "Claire’s tip: it’s the one people miss.", st4: "Click Post", saved: "Saved to the team library ✓",
+    s5a: "Tom follows it.", s5b: "In the real software, at his own pace.",
+    cap1: "<b>Step 3 of 4</b> · Check the VAT code here. Claire’s tip: it’s the one people miss.",
+    cap2: "<b>Step 4 of 4</b> · Now click Post.", cap3: "<b>Done</b> · Invoice posted. Well done, Tom!",
+    shows: "It shows.", click: "You click.", learn: "You learn.",
+    s6a: "One library for every team.", s6b: "Finance, HR, sales: know-how anyone can replay.",
+    end1: "Record it once.", end2: "Teach everyone.", end3: "Free & open source · macOS · powered by Claude",
+    erpTitle: "Acme ERP — Supplier invoice", nav: ["Dashboard", "Purchasing", "Supplier invoices", "Payments", "Reports"],
+    form: "New supplier invoice", labels: ["Supplier", "Invoice date", "Amount", "VAT code"],
+    values: ["Northwind Supplies", "03/12/2026", "€4,820.00", "V20 – 20 %"], choose: "— choose —", post: "Post",
+    shot: "../app-window.png",
+  },
+  fr: {
+    kicker: "FINANCE · RH · VENTES · OPÉRATIONS",
+    s1a: "Chaque équipe a sa Claire.", s1b: "Celle qui sait vraiment comment marche l’ERP.",
+    who: "Claire · Finance",
+    n1: "TOM, NOUVEL ARRIVANT", q1: "Tu me montres comment saisir une facture ?",
+    n2: "SARAH", q2: "C’était quoi déjà, le code TVA ?",
+    n3: "MEHDI", q3: "Et la clôture du mois, ça se fait comment ?",
+    n4: "TOM", q4: "Désolé, encore une question…",
+    s2a: "Alors elle réexplique.", again1: "Encore.", again2: "Et encore.",
+    s3a: "Enregistre une fois.", s3b: "Claire fait la tâche. Screen Tutor regarde.",
+    voice: "« Vérifie toujours le code TVA avant de valider. »",
+    s4a: "Claude écrit le tuto.", s4b: "Ses clics et ses mots, étape par étape.",
+    docTitle: "Saisir une facture fournisseur", docBy: "par Claire Martin · ERP · 4 étapes",
+    st1: "Ouvre Factures fournisseurs", st2: "Saisis le fournisseur et le montant", st3: "Vérifie le code TVA",
+    tip: "L’astuce de Claire : c’est celui qu’on oublie.", st4: "Clique sur Valider", saved: "Ajouté à la bibliothèque de l’équipe ✓",
+    s5a: "Tom le suit.", s5b: "Dans le vrai logiciel, à son rythme.",
+    cap1: "<b>Étape 3 sur 4</b> · Vérifie le code TVA ici. L’astuce de Claire : c’est celui qu’on oublie.",
+    cap2: "<b>Étape 4 sur 4</b> · Clique maintenant sur Valider.", cap3: "<b>Terminé</b> · Facture validée. Bravo Tom !",
+    shows: "Il montre.", click: "Tu cliques.", learn: "Tu apprends.",
+    s6a: "Une bibliothèque par équipe.", s6b: "Finance, RH, ventes : un savoir-faire que chacun rejoue.",
+    end1: "Enregistre une fois.", end2: "Transmets à tous.", end3: "Gratuit et open source · macOS · propulsé par Claude",
+    erpTitle: "Acme ERP — Facture fournisseur", nav: ["Tableau de bord", "Achats", "Factures fournisseurs", "Paiements", "Rapports"],
+    form: "Nouvelle facture fournisseur", labels: ["Fournisseur", "Date de facture", "Montant", "Code TVA"],
+    values: ["Northwind Fournitures", "03/12/2026", "4 820,00 €", "V20 – 20 %"], choose: "— choisir —", post: "Valider",
+    shot: "../app-window-fr.png",
+  },
+};
+const L = TEXT[location.hash === "#fr" ? "fr" : "en"];
+document.documentElement.lang = location.hash === "#fr" ? "fr" : "en";
+document.querySelectorAll("[data-t]").forEach(el => el.textContent = L[el.dataset.t]);
+document.getElementById("shot").src = L.shot;
+
+function erp(id, withRec) {
+  const root = document.getElementById(id);
+  root.innerHTML = `
+    <div class="bar"><i></i><i></i><i></i><span>${L.erpTitle}</span></div>
+    ${withRec ? '<div class="rec" id="' + id + 'rec">REC</div>' : ""}
+    <div class="side">${L.nav.map((n, i) => `<div class="${i === 2 ? "on" : ""}">${n}</div>`).join("")}</div>
+    <div class="main"><h3>${L.form}</h3>
+      ${L.labels.map((l, i) => `<div class="row"><label>${l}</label><div class="field ${i === 3 ? "select" : ""}" id="${id}f${i}"></div></div>`).join("")}
+    </div>
+    <div class="post" id="${id}post">${L.post}</div>
+    <div class="cursor" id="${id}cur"><svg width="38" height="50"><use href="#arrow"/></svg></div>
+    <div class="click" id="${id}clk"></div>`;
+}
+erp("erp1", true);
+erp("erp2", false);
+const erp2 = document.getElementById("erp2");
+erp2.insertAdjacentHTML("beforeend", '<div class="ring" id="ring"></div>');
+document.getElementById("s5").insertAdjacentHTML("beforeend", '<div class="caption" id="cap"></div>');
+
+const $ = id => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = x => (x = clamp(x), x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+const back = x => { x = clamp(x); const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const p = (t, a, b) => ease((t - a) / (b - a));
+
+function show(el, t, a, b, dy = 30, out = null) {
+  const i = p(t, a, b), o = out ? 1 - p(t, out[0], out[1]) : 1;
+  el.style.opacity = Math.min(i, o);
+  el.style.transform = `translateY(${(1 - i) * dy}px)`;
+}
+function pop(el, t, a, dur = .45) {
+  const k = back((t - a) / dur);
+  el.style.opacity = clamp((t - a) / (dur * .5));
+  el.style.transform = `scale(${t < a ? .6 : .6 + .4 * k})`;
+}
+function scene(id, t, a, b) {  // fade in over 0.5 s at a, out over 0.5 s at b
+  const v = Math.min(clamp((t - a) / .5), clamp((b - t) / .5));
+  $(id).style.opacity = v;
+  $(id).style.visibility = v > 0 ? "visible" : "hidden";
+}
+function along(t, keys) {  // keys: [time, x, y]; eased moves between them
+  if (t <= keys[0][0]) return keys[0].slice(1);
+  for (let i = 1; i < keys.length; i++) {
+    if (t <= keys[i][0]) {
+      const [t0, x0, y0] = keys[i - 1], [t1, x1, y1] = keys[i], k = ease((t - t0) / (t1 - t0));
+      return [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k];
+    }
+  }
+  return keys[keys.length - 1].slice(1);
+}
+function cursor(prefix, t, keys, clicks) {
+  const [x, y] = along(t, keys);
+  Object.assign($(prefix + "cur").style, { left: x + "px", top: y + "px" });
+  const clk = $(prefix + "clk");
+  const last = clicks.filter(c => c[0] <= t).pop();
+  if (last) {
+    const k = clamp((t - last[0]) / .5);
+    Object.assign(clk.style, { left: last[1] + 4 + "px", top: last[2] + 4 + "px", opacity: 1 - k, transform: `scale(${.4 + k})` });
+  } else clk.style.opacity = 0;
+}
+function field(id, value, typedFrom, t, empty = L.choose) {
+  const el = $(id);
+  if (typedFrom === null || t < typedFrom) { el.textContent = id.endsWith("3") ? empty : ""; el.classList.toggle("empty", id.endsWith("3")); return; }
+  const n = Math.round(clamp((t - typedFrom) / .5) * value.length);
+  el.textContent = value.slice(0, Math.max(n, 1));
+  el.classList.remove("empty");
+}
+
+const FIELD_Y = [175, 245, 315, 385];  // centre of each field inside the ERP window
+function render(t) {
+  // 1. 0–5.2
+  scene("s1", t, -1, 5.2);
+  show($("s1k"), t, .2, .8); show($("s1a"), t, .5, 1.2); show($("s1b"), t, 1.4, 2.1);
+  pop($("s1av"), t, 2.4);
+
+  // 2. 5.2–10.6
+  scene("s2", t, 5.2, 10.6);
+  ["b1", "b2", "b3", "b4"].forEach((b, i) => pop($(b), t, 5.8 + i * .75));
+  show($("s2a").children[0], t, 8.4, 8.8, 20); show($("ag1"), t, 9.0, 9.3, 20); show($("ag2"), t, 9.5, 9.8, 20);
+
+  // 3. 10.6–16.6: record
+  scene("s3", t, 10.6, 16.6);
+  const rec = $("erp1rec"); rec.style.opacity = .55 + .45 * Math.abs(Math.cos((t - 10.6) * 2.4));
+  cursor("erp1", t, [[11.0, 820, 520], [11.7, 600, FIELD_Y[0] - 10], [12.6, 600, FIELD_Y[2] - 10], [13.5, 560, FIELD_Y[3] - 10],
+                      [15.0, 560, FIELD_Y[3] - 10], [15.7, 790, 515]], [[11.8, 600, FIELD_Y[0] - 10], [12.7, 600, FIELD_Y[2] - 10],
+                      [13.6, 560, FIELD_Y[3] - 10], [15.8, 790, 515]]);
+  ["erp1f0", "erp1f1", "erp1f2", "erp1f3"].forEach((f, i) => field(f, L.values[i], [11.9, 12.2, 12.8, 13.8][i], t));
+  show($("voice"), t, 14.0, 14.4, 20, [15.9, 16.3]);
+  $("voice").style.left = "250px"; $("voice").style.top = "850px";
+
+  // 4. 16.6–22.0: the tutorial is written
+  scene("s4", t, 16.6, 22.0);
+  ["st1", "st2", "st3", "st4"].forEach((s, i) => show($(s), t, 17.4 + i * .7, 17.8 + i * .7, 16));
+  show($("saved"), t, 20.4, 20.9, 10);
+
+  // 5. 22.0–30.0: the new hire follows it
+  scene("s5", t, 22.0, 31.0);
+  ["erp2f0", "erp2f1", "erp2f2"].forEach((f, i) => field(f, L.values[i], 0, t));
+  field("erp2f3", L.values[3], 26.0, t);
+  const ring = $("ring"), cap = $("cap");
+  const onPost = t >= 27.0;
+  const target = onPost ? { x: 665, y: 472, w: 220, h: 100 } : { x: 425, y: FIELD_Y[3] - 48, w: 460, h: 96 };
+  const appear = onPost ? 27.0 : 23.0;
+  const k = back((t - appear) / .5);
+  const pulse = 1 + .03 * Math.sin(t * 5);
+  Object.assign(ring.style, { left: target.x + "px", top: target.y + "px", width: target.w + "px", height: target.h + "px",
+    opacity: t < appear ? 0 : (t > 28.6 ? 1 - clamp((t - 28.6) / .3) : clamp((t - appear) / .2)),
+    transform: `scale(${(t < appear ? .5 : .5 + .5 * k) * pulse})`,
+    borderColor: (t > 25.9 && t < 27.0) || t > 28.6 ? "var(--forest)" : "var(--coral)" });
+  cap.innerHTML = t < 26.4 ? L.cap1 : t < 28.6 ? L.cap2 : L.cap3;
+  cap.style.opacity = Math.min(clamp((t - 23.3) / .3), 1 - clamp((t - 29.2) / .3));
+  cursor("erp2", t, [[23.6, 560, 520], [25.2, 560, 520], [25.9, 640, FIELD_Y[3] - 8], [27.6, 640, FIELD_Y[3] - 8], [28.4, 770, 512]],
+                    [[25.95, 640, FIELD_Y[3] - 8], [28.45, 770, 512]]);
+  $("erp2post").style.background = t > 28.45 ? "var(--forest)" : "#2F5D8C";
+  const s5c = $("s5c").children;
+  show(s5c[0], t, 29.4, 29.6, 16); show(s5c[1], t, 29.55, 29.75, 16); show(s5c[2], t, 29.7, 29.9, 16);
+
+  // 6. 30.0–34.0: the library
+  scene("s6", t, 31.0, 35.0);
+  show($("shot"), t, 31.2, 32.0, 80);
+
+  // 7. 34.0–38.0: end card
+  scene("s7", t, 35.0, 99);
+  $("s7").querySelectorAll(".logo, .center").forEach((el, i) => show(el, t, 35.2 + i * .25, 35.7 + i * .25, 24));
+}
+const DURATION = 39;
+window.render = render;
+window.DURATION = DURATION;
+if (!navigator.webdriver && !location.search.includes("still")) {
+  const start = performance.now();
+  (function loop() { render(((performance.now() - start) / 1000) % DURATION); requestAnimationFrame(loop); })();
+} else render(0);
+</script>
+</body>
+</html>

@@ -508,7 +508,10 @@ def record_main(args) -> None:
             except ValueError as exc:
                 print(f"[record] warning: the tutorial does not parse ({exc}); saved as is.")
                 title, count = "tutorial", 0
-            out = Path(args.record) if args.record else Path.cwd() / f"{slug(title)}.tutor.md"
+            out = Path(args.record) if args.record else Path.cwd()
+            if out.is_dir():
+                from .library import free_path
+                out = free_path(out, slug(title))
             out.write_text(text)
             (folder / "tutorial.tutor.md").write_text(text)
             for state in rec.states:  # full-resolution screenshots are only needed for the close-ups
@@ -516,8 +519,8 @@ def record_main(args) -> None:
             print(f"[record] wrote the tutorial {out} ({count} steps)")
             if skill:
                 name = skill_name(skill) or slug(title)
-                skill_dir = out.parent / name
-                skill_dir.mkdir(exist_ok=True)
+                skill_dir = (Path(args.skills) if getattr(args, "skills", None) else out.parent) / name
+                skill_dir.mkdir(parents=True, exist_ok=True)
                 (skill_dir / "SKILL.md").write_text(skill)
                 (folder / "skill").mkdir(exist_ok=True)
                 (folder / "skill" / "SKILL.md").write_text(skill)

@@ -86,6 +86,9 @@ def main() -> None:
                         help="record a demonstration and write a playable tutorial from it "
                              "(OUT: the *.tutor.md to write; default: named after its title)")
     parser.add_argument("--author", help="author name written in recorded tutorials")
+    parser.add_argument("--skills", metavar="DIR",
+                        help="with --record: folder for the skill (default: next to the tutorial)")
+    parser.add_argument("--app", action="store_true", help="open the Mac window (library, play, record)")
     parser.add_argument("--no-skill", action="store_true",
                         help="with --record: write only the tutorial, not the Claude skill (SKILL.md)")
     parser.add_argument("--learn-icons", action="store_true",
@@ -93,6 +96,10 @@ def main() -> None:
     args = parser.parse_args()
     args.language = args.language or system_language()
     set_language(args.language)
+    if args.app:
+        from .app import main as app_main
+        app_main()
+        return
     if args.learn_icons:
         learn_icons(args.model)
         return
@@ -432,7 +439,7 @@ def main() -> None:
         if course["tutorial"]:
             tut = course["tutorial"]
             key = args.hotkey.replace("_", " ").title()
-            AppHelper.callLater(1.0, present, t("tutorial_ready", title=tut.title, app=tut.app or "the app", key=key))
+            AppHelper.callLater(1.0, present, t("tutorial_ready", title=tut.title, app=tut.app or "the app", hotkey=key))
 
     def quit_now(*_) -> None:
         if speaker:
