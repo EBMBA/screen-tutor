@@ -21,12 +21,13 @@ from PyObjCTools import AppHelper
 
 from .audio import SAMPLE_RATE, Recorder, has_speech, is_dead, write_wav
 from .atlas import LIST_PROMPT, learn, load_atlas, visible_icons
-from .brain import GROUND_PROMPT, ClaudeSessionBrain, Pointer
+from .brain import GROUND_PROMPT, ClaudeSessionBrain, Pointer, tutor_prompt
 from .capture import capture_screen, display_at, display_under_mouse, displays, frontmost_app, mouse_location
 from .hotkey import accessibility_trusted, register_hotkey
 from .manuals import CACHE, ensure_manual
 from .profiles import MANUALS
 from .overlay import Overlay
+from .i18n import LANGUAGES, set_language, system_language, t
 from .speech import TTS_ENGINES, Speaker, make_voice
 from .stt import ENGINES, make_transcriber
 from .ui import ask_question
@@ -64,7 +65,8 @@ def main() -> None:
     parser.add_argument("--hotkey", default=DEFAULT_HOTKEY, help=f"défaut : {DEFAULT_HOTKEY}")
     parser.add_argument("--stt", choices=(*ENGINES, "none"), default="parakeet",
                         help="reconnaissance vocale (défaut : parakeet) ; none = question tapée")
-    parser.add_argument("--language", help="langue parlée, ex. fr (whisper et voxtral ; défaut : auto)")
+    parser.add_argument("--language", choices=LANGUAGES, default=os.environ.get("SCREEN_TUTOR_LANGUAGE"),
+                        help="langue de la conversation, fr ou en (défaut : celle de macOS)")
     parser.add_argument("--once", metavar="QUESTION", help="une seule question tapée, sans raccourci")
     parser.add_argument("--model", help="modèle passé à claude (ex. sonnet)")
     parser.add_argument("--tts", choices=TTS_ENGINES, default="qwen",
@@ -77,6 +79,8 @@ def main() -> None:
     parser.add_argument("--learn-icons", action="store_true",
                         help="apprend les noms des icônes de l'app au premier plan (survol des infobulles)")
     args = parser.parse_args()
+    args.language = args.language or system_language()
+    set_language(args.language)
     if args.learn_icons:
         learn_icons(args.model)
         return
@@ -94,7 +98,7 @@ def main() -> None:
                 print(f"[manuel] {name} : {exc}")
 
     threading.Thread(target=prepare_manuals, daemon=True).start()
-    brain = ClaudeSessionBrain(model=args.model, manuals=CACHE)
+    brain = ClaudeSessionBrain(model=args.model, manuals=CACHE, system_prompt=tutor_prompt(args.language))
     # Second session, no conversation: the zoomed look that places the circle precisely.
     grounder = ClaudeSessionBrain(model=args.model, system_prompt=GROUND_PROMPT, max_turns=20)
     for session in (brain, grounder):
@@ -144,7 +148,7 @@ def main() -> None:
             mic = recorded["mic"].result()
         except Exception as exc:
             print(f"[erreur] micro : {exc}")
-            present(f"Micro indisponible : {exc}")
+            present(t("mic_unavailable", error=exc))
             return None
         print(f"[micro] {mic}")
         if not audio_ready.wait(MAX_SPEECH_SECONDS):
@@ -158,19 +162,18 @@ def main() -> None:
             return None
         if is_dead(samples):
             print(f"[micro muet] {mic} n'a renvoyé que des zéros")
-            present(f"Le micro « {mic} » ne renvoie aucun son. Vérifie qu'il est bien connecté à ce Mac "
-                    f"(Réglages Système > Son > Entrée), ou lance l'app avec --mic MacBook.")
+            present(t("mic_dead", mic=mic))
             return None
         if not has_speech(samples):
             print(f"[silence] {len(samples) / SAMPLE_RATE:.1f}s, crête {np.abs(samples).max():.4f}")
-            present("Je n'ai rien entendu.", speak=True)
+            present(t("heard_nothing"), speak=True)
             return None
         wav = write_wav(samples, tmp / "question.wav")
         start = time.monotonic()
         text = stt_thread.submit(transcriber.transcribe, wav, hint).result()
         print(f"[{transcriber.name} en {time.monotonic() - start:.2f}s] {text!r}")
         if not text:
-            present("Je n'ai rien entendu.", speak=True)
+            present(t("heard_nothing"), speak=True)
         return text or None
 
     def run_once(question: str | None, step: dict | None = None) -> bool:
@@ -189,7 +192,7 @@ def main() -> None:
                 question = step_message(step, capture)
             elif question_was_spoken:
                 if not audio_ready.is_set():
-                    present("J'écoute…")
+                    present(t("listening"))
                 question = listen(Path(tmp), capture.frontmost_app)
             elif question is None:
                 question = ask_question(capture.frontmost_app)
@@ -198,9 +201,9 @@ def main() -> None:
             print(f"[question] {question}")
             # Show what was understood while Claude thinks: a bad transcription is spotted at once.
             if question_was_spoken:
-                present(f"« {question} »")
+                present(t("quote", text=question))
             else:
-                present("Je regarde…" if step else "Je regarde ton écran…")
+                present(t("looking_step") if step else t("looking"))
             # Typed questions have no key release: time from here.
             t0 = recorded["released_at"] if question_was_spoken else time.monotonic()
             timing["t0"] = t0
@@ -260,7 +263,7 @@ def main() -> None:
                 print(f"[manuel] Claude consulte le manuel ({name})")
                 if not reply.get("searching"):
                     reply["searching"] = True
-                    present("Je vérifie dans le manuel…", speak=True)
+                    present(t("checking_manual"), speak=True)
 
             answer = brain.ask(question, capture, on_pointer, on_sentence, on_tool, icons)
             print(f"[réponse complète {time.monotonic() - t0:.1f}s] {answer.text}")
@@ -293,7 +296,7 @@ def main() -> None:
             shown = run_once(question, step)
         except Exception as exc:
             print(f"[erreur] {exc}")
-            present(f"Erreur : {exc}")
+            present(t("error", error=exc))
             shown = True
         finally:
             busy.release()

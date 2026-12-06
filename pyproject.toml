@@ -1,7 +1,7 @@
 [project]
 name = "screen-tutor"
 version = "0.1.0"
-description = "Tuteur vocal pour macOS : il regarde ton écran, répond à voix haute et entoure le bouton à cliquer (Claude Code)"
+description = "Voice tutor for macOS: it looks at your screen, answers aloud and circles the button to click (powered by Claude Code)"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -12,6 +12,7 @@ classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: MacOS X :: Cocoa",
     "Intended Audience :: End Users/Desktop",
+    "Natural Language :: English",
     "Natural Language :: French",
     "Operating System :: MacOS :: MacOS X",
     "Programming Language :: Python :: 3",

@@ -59,3 +59,16 @@ def test_hotkey_combinations():
     assert mods and key == "t"
     with pytest.raises(ValueError):
         parse_hotkey("t")  # a lone letter would fire while typing
+
+
+def test_english_ui_and_timecodes():
+    from screen_tutor.brain import tutor_prompt
+    from screen_tutor.i18n import set_language, t
+
+    set_language("en")
+    try:
+        assert spoken("at 01:01:14:24") == "at 1 hour 1 minute 14 seconds"
+        assert t("listening") == "Listening…"
+        assert "anglais" in tutor_prompt("en")
+    finally:
+        set_language("fr")

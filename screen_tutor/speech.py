@@ -125,6 +125,8 @@ TTS_ENGINES = ("qwen", "say", "elevenlabs")
 
 
 def make_voice(engine: str, voice: str | None = None, language: str | None = None) -> Voice:
+    if engine == "say" and not voice and language == "en" and voice_exists("Samantha"):
+        voice = "Samantha"  # the system voice may be another language's
     if engine == "qwen":
         return QwenVoice(voice, language)
     if engine == "say":
@@ -224,14 +226,20 @@ def _unit(n: int, word: str) -> str:
     return f"{n} {word}{'s' if n > 1 else ''}"
 
 
+def _units() -> tuple[str, str, str, str]:
+    from .i18n import t
+    return t("units")
+
+
 def spoken(text: str) -> str:
-    """Text as it should sound: a timecode "01:01:14:24" becomes "1 heure 1 minute 14 secondes".
+    """Text as it should sound: a timecode "01:01:14:24" becomes "1 heure 1 minute 14 secondes" (or English).
 
     The voice would otherwise read every digit; frames are dropped, nobody says them aloud.
     """
     def say_timecode(m: re.Match) -> str:
+        hour, minute, second, zero = _units()
         h, mi, s = int(m[1]), int(m[2]), int(m[3])
-        parts = [_unit(n, w) for n, w in ((h, "heure"), (mi, "minute"), (s, "seconde")) if n]
-        return " ".join(parts) or "zéro"
+        parts = [_unit(n, w) for n, w in ((h, hour), (mi, minute), (s, second)) if n]
+        return " ".join(parts) or zero
 
     return _TIMECODE.sub(say_timecode, text)

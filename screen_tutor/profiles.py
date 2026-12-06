@@ -1,7 +1,7 @@
 """Knowledge packs, one per app, keyed by the app's process name (as macOS reports it)."""
 
 RESOLVE = """DaVinci Resolve 21.1 (Blackmagic Design), interface en anglais : cite les libellés en anglais,
-explique en français.
+explique dans la langue de l'utilisateur.
 
 Pages, dans la barre en bas au centre de la fenêtre, de gauche à droite : Media, Cut, Edit, Fusion,
 Color, Fairlight, Deliver. Raccourcis : Shift+2 Media, Shift+3 Cut, Shift+4 Edit, Shift+5 Fusion,

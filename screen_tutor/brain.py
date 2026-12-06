@@ -63,6 +63,18 @@ Ta réponse commence TOUJOURS par une ligne de pointage, puis le texte parlé à
   POINT? x y libellé — aucun cercle n'est alors affiché, pour ne pas induire en erreur
 - sinon : POINT none"""
 
+LANGUAGE_RULES = {
+    "fr": "\n\nLangue : réponds en français, sauf s'il te parle dans une autre langue : réponds alors dans la sienne.",
+    "en": "\n\nLangue : l'utilisateur parle anglais. Toute ta réponse parlée est en anglais (tutoiement → « you »), "
+          "même si les messages techniques comme « [Suite du tutoriel] » sont en français. "
+          "S'il te parle dans une autre langue, réponds dans la sienne.",
+}
+
+
+def tutor_prompt(language: str = "fr") -> str:
+    return SYSTEM_PROMPT + LANGUAGE_RULES.get(language, LANGUAGE_RULES["en"])
+
+
 GROUND_PROMPT = """Tu localises un contrôle d'interface dans un agrandissement net d'une zone de l'écran.
 On te donne la description du contrôle recherché et la question de l'utilisateur.
 Réponds par une seule ligne, rien d'autre :
