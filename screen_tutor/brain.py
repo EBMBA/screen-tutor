@@ -92,6 +92,7 @@ FIRST_CHUNK_CHARS = 40
 WARM_UP = "(Message technique de démarrage, pas de l'utilisateur : réponds seulement « POINT none » puis « Prêt. »)"
 _POINT = re.compile(r"^POINT(\?)?\s+(\d+)\s+(\d+)\s*(.*)$")
 _STATUS = re.compile(r"\[(SUITE|FIN)\]")
+_STEP = re.compile(r"\[(?:ÉTAPE|ETAPE|STEP)\s*(\d+)\]", re.IGNORECASE)
 _SENTENCE_END = re.compile(r"(?<=[.!?…])\s+")
 
 
@@ -108,6 +109,7 @@ class Answer:
     text: str
     pointer: Pointer | None
     status: str | None = None  # "suite": the tutorial goes on after the user's next action; "fin"
+    step: int | None = None  # playable tutorial: the step this answer gives ([ÉTAPE n])
 
 
 class Brain(Protocol):
@@ -157,6 +159,7 @@ class _StreamParser:
         self.pointer: Pointer | None = None
         self.sentences: list[str] = []
         self.status: str | None = None
+        self.step: int | None = None
 
     def feed(self, text: str) -> None:
         self.buffer += text
@@ -190,7 +193,7 @@ class _StreamParser:
             if line.startswith("POINT"):
                 self.buffer = ""
         self._emit(self.buffer)
-        return Answer(" ".join(self.sentences), self.pointer, self.status)
+        return Answer(" ".join(self.sentences), self.pointer, self.status, self.step)
 
     def _end_header(self, pointer: Pointer | None) -> None:
         self.header_done = True
@@ -211,7 +214,10 @@ class _StreamParser:
         # [SUITE] / [FIN] steer the tutorial; never spoken.
         for status in _STATUS.findall(sentence):
             self.status = status.lower()
-        sentence = _STATUS.sub("", sentence).strip()
+        sentence = _STATUS.sub("", sentence)
+        for step in _STEP.findall(sentence):
+            self.step = int(step)
+        sentence = _STEP.sub("", sentence).strip()
         if sentence:
             self.sentences.append(sentence)
             self.on_sentence(sentence)
@@ -245,6 +251,9 @@ class ClaudeSessionBrain:
         self._turns = 0
         self._last_ask = 0.0
         self._profiled_apps: set[str] = set()
+        # Extra context kept for the whole conversation (a playable tutorial), sent again after a restart.
+        self.context: Callable[[], str] | None = None
+        self._context_sent = False
         self._cwd = tempfile.mkdtemp(prefix="screen-tutor-claude-")
 
     def start(self) -> None:
@@ -275,6 +284,7 @@ class ClaudeSessionBrain:
         self._stop_process()
         self._events = queue.Queue()
         self._profiled_apps = set()
+        self._context_sent = False
         self._proc = subprocess.Popen(
             self._command(), cwd=self.manuals or self._cwd, text=True, bufsize=1,
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
@@ -330,6 +340,9 @@ class ClaudeSessionBrain:
                 self._profiled_apps.add(app)
                 if knowledge := app_knowledge(app):
                     text = f"[Fiche de l'application {app}, à garder pour toute la conversation]\n{knowledge}\n\n{text}"
+            if self.context and not self._context_sent:
+                self._context_sent = True
+                text = f"{self.context()}\n\n{text}"
             self._last_ask = time.monotonic()
             self._turns += 1
             answer = self._send([_image(capture.path), {"type": "text", "text": text}],
@@ -349,6 +362,9 @@ class ClaudeSessionBrain:
             self._ensure_process()
             if self._proc is None:
                 return None
+            if self.context and not self._context_sent:
+                self._context_sent = True
+                text = f"{self.context()}\n\n{text}"
             self._last_ask = time.monotonic()
             self._turns += 1
             answer = self._send([_image(crop.path), {"type": "text", "text": text}],

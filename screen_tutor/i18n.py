@@ -18,6 +18,8 @@ MESSAGES = {
         "dialog_ask": "Demander",
         "dialog_cancel": "Annuler",
         "units": ("heure", "minute", "seconde", "zéro"),
+        "tutorial_ready": "Tutoriel « {title} » prêt. Passe sur {app}, puis appuie sur {key} pour commencer.",
+        "step_progress": "Étape {n}/{total}",
     },
     "en": {
         "listening": "Listening…",
@@ -34,6 +36,8 @@ MESSAGES = {
         "dialog_ask": "Ask",
         "dialog_cancel": "Cancel",
         "units": ("hour", "minute", "second", "zero"),
+        "tutorial_ready": "Tutorial \u201c{title}\u201d ready. Switch to {app}, then press {key} to start.",
+        "step_progress": "Step {n}/{total}",
     },
 }
 

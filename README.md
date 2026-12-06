@@ -68,6 +68,16 @@ About **2 s** from releasing the key to the first sound (measured on an M1 Pro, 
 
 For a task that takes several actions ("add a serial node after node 3 and name it Contrast"), Claude gives one step at a time. As soon as you act (click or shortcut), Screen Tutor waits 1.2 s for the screen to update, takes a new capture and asks Claude for the next step, without you pressing the key again. Claude checks that the step worked and corrects you otherwise ("your click landed on node 02…"). It never makes you redo a step just because its effect is too small to see on the capture (a marker, a keyframe). The tutorial ends when the task is done, after 25 steps or 10 min without action; a new spoken question replaces it.
 
+## Playable tutorials
+
+Creators can turn their tutorials into playable ones: a short Markdown file (`*.tutor.md`) listing the steps, the control each one uses, what the screen should show once it worked, and their tips. Screen Tutor then guides the learner through it in their own project, in the creator's order and words, checking every step and answering questions along the way. The file is only text: it never clicks or runs anything.
+
+```bash
+screen-tutor --tutorial tutorials/resolve-soft-glow.tutor.md
+```
+
+Switch to the app and press the hotkey once to start; each action then brings the next step, with its number in the caption ("Step 3/10"). A tutorial can also be loaded from a URL. See [`tutorials/`](tutorials/README.md) for the format and a first tutorial (a soft glow on highlights in DaVinci Resolve).
+
 ## Icon atlas
 
 So that Claude recognizes small unlabeled icons, Screen Tutor learns their names from the app's tooltips:
@@ -114,6 +124,7 @@ An energy gate drops recordings without speech: on silence, local engines make u
 ## Other options
 
 - `--once "Where is the Color page?"`: a single typed question, no hotkey.
+- `--tutorial FILE_OR_URL`: play a creator's tutorial.
 - `--hotkey`: a lone key (`right_option`, `right_cmd`, `right_ctrl`, `right_shift`) or a combination (`"ctrl+alt+cmd+t"`).
 - `--mic MacBook`: forces a microphone by part of its name (otherwise the system one). Handy with AirPods: macOS often makes them the default input while they are attached to the iPhone and send no sound. The app detects it and tells you.
 - `--model opus` or `haiku` (or `SCREEN_TUTOR_MODEL`).
@@ -148,6 +159,7 @@ uv run pytest
 - `screen_tutor/player.py`: audio player in a separate process that can be killed instantly.
 - `screen_tutor/overlay.py`: transparent AppKit window, circle + label + caption, on the screen being explained.
 - `screen_tutor/hotkey.py`: global hold-to-talk hotkey through `NSEvent` (follows the keyboard layout, AZERTY included).
+- `screen_tutor/tutorial.py`: the `*.tutor.md` format and what Claude keeps in mind while playing one.
 - `screen_tutor/i18n.py`: captions and messages in English and French.
 - `screen_tutor/ui.py`: the typed-question dialog.
 - `screen_tutor/__main__.py`: AppKit loop on the main thread; microphone, transcription, voice and Claude each on their own thread.

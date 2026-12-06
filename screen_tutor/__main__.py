@@ -1,5 +1,6 @@
 import argparse
 import os
+import sys
 import signal
 import subprocess
 import tempfile
@@ -28,6 +29,9 @@ from .manuals import CACHE, ensure_manual
 from .profiles import MANUALS
 from .overlay import Overlay
 from .i18n import LANGUAGES, set_language, system_language, t
+from .tutorial import START as TUTORIAL_START
+from .tutorial import context as tutorial_context
+from .tutorial import load as load_tutorial
 from .speech import TTS_ENGINES, Speaker, make_voice
 from .stt import ENGINES, make_transcriber
 from .ui import ask_question
@@ -76,6 +80,8 @@ def main() -> None:
     parser.add_argument("--mute", action="store_true", help="do not read answers aloud")
     parser.add_argument("--mic", help="microphone to use, by part of its name (e.g. MacBook); "
                                       "default: the system microphone")
+    parser.add_argument("--tutorial", metavar="FILE_OR_URL",
+                        help="play a creator's tutorial (*.tutor.md): Screen Tutor guides you through its steps")
     parser.add_argument("--learn-icons", action="store_true",
                         help="learn the icon names of the frontmost app (hovers their tooltips)")
     args = parser.parse_args()
@@ -99,6 +105,18 @@ def main() -> None:
 
     threading.Thread(target=prepare_manuals, daemon=True).start()
     brain = ClaudeSessionBrain(model=args.model, manuals=CACHE, system_prompt=tutor_prompt(args.language))
+    # A playable tutorial: its steps stay in Claude's context, with the step reached so far.
+    course = {"tutorial": None, "step": 0, "started": False}
+    if args.tutorial:
+        try:
+            course["tutorial"] = load_tutorial(args.tutorial)
+        except Exception as exc:
+            print(f"[error] tutorial {args.tutorial}: {exc}")
+            sys.exit(1)
+        tut = course["tutorial"]
+        brain.context = lambda: tutorial_context(tut, course["step"])
+        print(f"[tutorial] \u201c{tut.title}\u201d" + (f" by {tut.author}" if tut.author else "")
+              + f", {len(tut.steps)} steps")
     # Second session, no conversation: the zoomed look that places the circle precisely.
     grounder = ClaudeSessionBrain(model=args.model, system_prompt=GROUND_PROMPT, max_turns=20)
     for session in (brain, grounder):
@@ -271,8 +289,19 @@ def main() -> None:
                 thread.join(timeout=30)  # the crop lives in tmp, removed when this block ends
             lesson["steps"] = lesson["steps"] + 1 if step else 1
             lesson["last"] = time.monotonic()
-            lesson["active"] = answer.status == "suite" and lesson["steps"] < MAX_LESSON_STEPS
-            if lesson["active"]:
+            tut = course["tutorial"]
+            if tut and answer.step:
+                course["step"] = min(answer.step, len(tut.steps))
+                print(f"[tutorial] step {course['step']}/{len(tut.steps)}")
+            max_steps = max(MAX_LESSON_STEPS, 3 * len(tut.steps)) if tut else MAX_LESSON_STEPS
+            lesson["active"] = answer.status == "suite" and lesson["steps"] < max_steps
+            if tut and answer.status == "fin":
+                print(f"[tutorial] \u201c{tut.title}\u201d finished")
+            if lesson["active"] and tut and course["step"]:
+                progress = t("step_progress", n=course["step"], total=len(tut.steps))
+                present(f"{progress} · {reply['text'] or '…'}", reply["pointer"])
+                print("[tutorial] the next step comes after your next action")
+            elif lesson["active"]:
                 print(f"[tutorial] step {lesson['steps']}: the next one comes after your next action")
                 present(reply["text"] or "…", reply["pointer"])  # re-shown with the tutorial's long timeout
             elif step or answer.status == "fin":
@@ -333,6 +362,13 @@ def main() -> None:
     def on_press(question: str | None = None) -> None:
         if not busy.acquire(blocking=False):
             return
+        if course["tutorial"] and not course["started"]:
+            # The first press starts the tutorial: no question to record.
+            course["started"] = True
+            lesson["gen"] += 1
+            overlay.hide()
+            threading.Thread(target=worker, args=(TUTORIAL_START,), daemon=True).start()
+            return
         lesson["gen"] += 1  # a new question cancels a pending tutorial step
         overlay.hide()
         if speaker:
@@ -383,6 +419,10 @@ def main() -> None:
             NSEventMaskLeftMouseDown | NSEventMaskKeyDown, on_user_action)
         how = "hold" if voice else "press"
         print(f"Screen Tutor ready: {how} {args.hotkey} ({args.stt}). Ctrl+C to quit.")
+        if course["tutorial"]:
+            tut = course["tutorial"]
+            key = args.hotkey.replace("_", " ").title()
+            AppHelper.callLater(1.0, present, t("tutorial_ready", title=tut.title, app=tut.app or "the app", key=key))
 
     def quit_now(*_) -> None:
         if speaker:
