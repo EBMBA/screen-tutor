@@ -1,6 +1,7 @@
 // Renders ad.html to an MP4: one headless Chrome, driven over the DevTools protocol, screenshots
 // every frame after calling render(t); ffmpeg assembles them. Needs Node 22+, Google Chrome and ffmpeg.
 //
+// Run soundtrack.py first: it writes the timeline (timing-<lang>.json) and the sound (.cache/mix-<lang>.wav).
 //   node assets/video/render.mjs            -> assets/share/screen-tutor-ad.mp4 (English)
 //   node assets/video/render.mjs fr         -> assets/share/screen-tutor-ad-fr.mp4
 //   node assets/video/render.mjs en --at=3,14 --stills=DIR   -> a few frames as PNG, to check the layout
@@ -57,6 +58,10 @@ try {
   await send("Page.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: SIZE, height: SIZE, deviceScaleFactor: 1, mobile: false });
   const url = `file://${path.join(here, "ad.html")}?still#${lang}`;
+  const timing = path.join(here, `timing-${lang}.json`);
+  if (fs.existsSync(timing)) {
+    await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.TIMING = ${fs.readFileSync(timing, "utf8")};` });
+  }
   await send("Page.navigate", { url });
   while (!events.includes("Page.loadEventFired")) await new Promise(r => setTimeout(r, 50));
   await evaluate("document.fonts.ready.then(() => Promise.all([...document.images].map(i => i.decode())))");
@@ -75,7 +80,9 @@ try {
     fs.writeFileSync(path.join(frames, `f${String(i).padStart(5, "0")}.jpg`), Buffer.from(data, "base64"));
     if (i % 150 === 0) process.stdout.write(`frame ${i}/${total}\n`);
   }
-  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(FPS), "-i", path.join(frames, "f%05d.jpg"),
+  const sound = path.join(here, ".cache", `mix-${lang}.wav`);
+  const audio = fs.existsSync(sound) ? ["-i", sound, "-c:a", "aac", "-b:a", "192k", "-shortest"] : [];
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(FPS), "-i", path.join(frames, "f%05d.jpg"), ...audio,
     "-c:v", "libx264", "-preset", "slow", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]);
   console.log(`wrote ${out}`);
   }

@@ -1,0 +1,39 @@
+{
+ "scenes": {
+  "s1": 0.0,
+  "s2": 5.0,
+  "s3": 10.821,
+  "s4": 17.803,
+  "s5": 23.476,
+  "s6": 37.043,
+  "s7": 42.095
+ },
+ "cues": {
+  "intro": 0.7,
+  "intro_end": 3.823,
+  "explains": 6.2,
+  "explains_end": 7.938,
+  "again": 8.238,
+  "again_end": 10.021,
+  "again2": 9.166,
+  "record": 11.221,
+  "record_end": 14.454,
+  "claire": 14.854,
+  "claire_end": 17.103,
+  "writes": 18.203,
+  "writes_end": 22.476,
+  "follow": 23.776,
+  "follow_end": 27.895,
+  "shows": 28.195,
+  "shows_end": 30.449,
+  "move": 30.649,
+  "move_end": 32.815,
+  "learns": 34.715,
+  "learns_end": 36.243,
+  "library": 37.543,
+  "library_end": 41.195,
+  "end": 42.595,
+  "end_end": 46.209
+ },
+ "duration": 48.209
+}

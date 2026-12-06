@@ -38,6 +38,18 @@ Shapes overlap in *multiply*, like screen-printed inks, over a fine paper grain.
 
 Futura Medium (fallbacks: Avenir Next, Century Gothic). Headlines in Ink, with the second line in Coral.
 
+## The ad
+
+Flat, faceless paper cut-out people (Claire, the colleague who knows, in the tutor's teal; Tom, the new hire, in the learner's coral), headlines in a handwritten script over a stamped slab serif with a worn letterpress texture, speech bubbles overlapping like inks.
+
+The sound is made locally: the voice-over by Qwen3-TTS (narrator *ryan*, Claire *serena*), the music by `video/acappella.py`, a small choir sung by formant synthesis (ooh, aah, a "doum" bass, a "ba-da-ba" hook), claps, finger snaps, beatboxing and layered "Hey!" shouts. The picture is timed on the voice: `soundtrack.py` writes the timeline, `ad.html` reads it.
+
+```bash
+uv run python assets/video/soundtrack.py en && node assets/video/render.mjs en
+```
+
+Use `fr` for the French version, and `--music=song.mp3` with `soundtrack.py` to put your own track under the voice instead of the choir.
+
 ## Files
 
 | File | Use |
@@ -50,7 +62,7 @@ Futura Medium (fallbacks: Avenir Next, Century Gothic). Headlines in Ink, with t
 | `share/social-preview.jpg` | GitHub social preview, 1280×640 (Settings > General > Social preview) |
 | `share/square.jpg` | Square post, 1080×1080 |
 | `share/poster.jpg` | Portrait post or poster, 1080×1350 |
-| `share/screen-tutor-ad.mp4`, `share/screen-tutor-ad-fr.mp4` | 39 s product ad for teams, 1080×1080, silent with on-screen text (from `video/ad.html`, `node video/render.mjs [fr]`) |
+| `share/screen-tutor-ad.mp4`, `share/screen-tutor-ad-fr.mp4` | ~50 s product ad for teams, 1080×1080, with voice-over and an a cappella bed (see "The ad" below) |
 | `app-window.png`, `app-window-fr.png` | The Mac app's window |
 | `share/linkedin-carousel.pdf`, `carousel/` | LinkedIn carousel, 8 slides 1080×1350 (post it as a document) |
 

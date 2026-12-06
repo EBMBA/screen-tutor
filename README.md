@@ -206,7 +206,7 @@ The prompts sent to Claude are written in French; they tell it which language to
 
 ## Brand
 
-Logo, animation and sharing visuals live in [`assets/`](assets/BRAND.md), with the story behind them, the palette and the files to use. The product ad (`assets/share/screen-tutor-ad.mp4`, and `-fr`) is rendered from [`assets/video/ad.html`](assets/video/ad.html) by `node assets/video/render.mjs [fr]`.
+Logo, animation and sharing visuals live in [`assets/`](assets/BRAND.md), with the story behind them, the palette and the files to use. The product ad (`assets/share/screen-tutor-ad.mp4`, and `-fr`), with its voice-over and a cappella music, is made by [`assets/video/`](assets/BRAND.md#the-ad).
 
 ## License
 

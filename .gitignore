@@ -15,3 +15,4 @@ build/
 samples/
 
 .DS_Store
+assets/video/.cache/
