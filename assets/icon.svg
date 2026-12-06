@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Screen Tutor app icon">
+  <title>Screen Tutor app icon</title>
+  <defs>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix values="0 0 0 0 0.12  0 0 0 0 0.10  0 0 0 0 0.08  0 0 0 0.22 0"/>
+      <feComposite in2="SourceGraphic" operator="in"/>
+    </filter>
+    <clipPath id="squircle"><rect x="40" y="40" width="432" height="432" rx="100"/></clipPath>
+  </defs>
+  <style>.m{mix-blend-mode:multiply}</style>
+
+  <g clip-path="url(#squircle)">
+    <rect x="40" y="40" width="432" height="432" fill="#EFE8DC"/>
+    
+  <g><circle class="m" cx="334.0" cy="168.4" r="71.8" fill="#EE9C97" opacity="0.45"/>
+    <path class="m" d="M 117.2 260.4 A 138.8 138.8 0 0 0 394.8 260.4" fill="none" stroke="#1E3557" stroke-width="49.9" stroke-linecap="round"/>
+    <path class="m" d="M 170.2 280.7 A 88.9 82.7 0 0 0 348.0 280.7" fill="none" stroke="#3D7A80" stroke-width="32.8" stroke-linecap="round" opacity="0.9"/>
+    <circle class="m" cx="243.5" cy="304.1" r="31.2" fill="#EC6447"/>
+    <circle cx="334.0" cy="168.4" r="35.9" fill="none" stroke="#F29A3A" stroke-width="9.4"/>
+  </g>
+  </g>
+  <rect width="512" height="512" fill="#fff" filter="url(#grain)" class="m" pointer-events="none"/>
+</svg>

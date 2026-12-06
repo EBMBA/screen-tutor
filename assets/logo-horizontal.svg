@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="Screen Tutor">
+  <title>Screen Tutor</title>
+  <defs>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix values="0 0 0 0 0.12  0 0 0 0 0.10  0 0 0 0 0.08  0 0 0 0.22 0"/>
+      <feComposite in2="SourceGraphic" operator="in"/>
+    </filter>
+    
+  </defs>
+  <style>.m{mix-blend-mode:multiply}</style>
+
+  <rect width="1200" height="360" fill="#EFE8DC"/>
+  
+  <g>
+    <path class="m" d="M 79.6 172.6 A 110.4 110.4 0 0 0 300.4 172.6" fill="none" stroke="#1E3557" stroke-width="39.7" stroke-linecap="round"/>
+    <path class="m" d="M 121.8 188.7 A 70.7 65.7 0 0 0 263.2 188.7" fill="none" stroke="#3D7A80" stroke-width="26.0" stroke-linecap="round" opacity="0.9"/>
+    <circle class="m" cx="180.1" cy="207.3" r="24.8" fill="#EC6447"/>
+    <circle cx="252.0" cy="99.4" r="28.5" fill="none" stroke="#F29A3A" stroke-width="7.4"/>
+  </g>
+  <text x="370" y="215" font-family="Futura, 'Avenir Next', 'Century Gothic', 'Trebuchet MS', sans-serif" font-size="112" font-weight="500" letter-spacing="2.2" fill="#1E3557">Screen Tutor</text>
+  <text x="374" y="270" font-family="Futura, 'Avenir Next', 'Century Gothic', 'Trebuchet MS', sans-serif" font-size="34" fill="#3D7A80" letter-spacing="1">Shows you the way. You take the step.</text>
+  <rect width="1200" height="360" fill="#fff" filter="url(#grain)" class="m" pointer-events="none"/>
+</svg>

@@ -1,6 +1,12 @@
+<p align="center">
+  <img src="assets/hero.svg" alt="Screen Tutor: shows you the way, you take the step" width="100%">
+</p>
+
 # Screen Tutor
 
-Hold a key, ask your question out loud, let go: Claude looks at your screen, answers aloud and in a caption, and circles the control to use. It remembers the conversation. It only guides you: you do the clicking.
+Hold a key, ask your question out loud, let go: Claude looks at your screen, answers aloud and in a caption, and circles the control to use. It remembers the conversation.
+
+It only guides you: you do the clicking. Many AI tools do the work in your place; Screen Tutor shows you where to go, step after step, so the skill stays with you.
 
 Built first for DaVinci Resolve (app profile, official manual, icon atlas), it works with any macOS app. It speaks English or French.
 
@@ -147,6 +153,10 @@ uv run pytest
 - `screen_tutor/__main__.py`: AppKit loop on the main thread; microphone, transcription, voice and Claude each on their own thread.
 
 The prompts sent to Claude are written in French; they tell it which language to answer in.
+
+## Brand
+
+Logo, animation and sharing visuals live in [`assets/`](assets/BRAND.md), with the story behind them, the palette and the files to use.
 
 ## License
 

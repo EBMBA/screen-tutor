@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350" width="1080" height="1350" role="img" aria-label="Screen Tutor poster">
+  <title>Screen Tutor poster</title>
+  <defs>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix values="0 0 0 0 0.12  0 0 0 0 0.10  0 0 0 0 0.08  0 0 0 0.22 0"/>
+      <feComposite in2="SourceGraphic" operator="in"/>
+    </filter>
+    
+  </defs>
+  <style>.m{mix-blend-mode:multiply}</style>
+
+  <rect width="1080" height="1350" fill="#EFE8DC"/>
+  <circle class="m" cx="800" cy="600" r="170" fill="#EE9C97" opacity="0.5"/>
+  <ellipse class="m" cx="170" cy="1330" rx="300" ry="230" transform="rotate(-14 170 1330)" fill="#3D7A80" opacity="0.85"/>
+  <ellipse class="m" cx="520" cy="1390" rx="320" ry="220" transform="rotate(-6 520 1390)" fill="#3F6B4A" opacity="0.8"/>
+  <ellipse class="m" cx="880" cy="1330" rx="290" ry="230" transform="rotate(10 880 1330)" fill="#E2B046" opacity="0.85"/>
+  <ellipse class="m" cx="1020" cy="1110" rx="190" ry="150" transform="rotate(18 1020 1110)" fill="#F29A3A" opacity="0.8"/>
+  
+    <path d="M 247.5 985.0 A 222.5 222.5 0 0 0 692.5 985.0" fill="none" stroke="#1E3557" stroke-width="80.0" stroke-linecap="round"/>
+    <path d="M 332.5 1017.5 A 142.5 132.5 0 0 0 617.5 1017.5" fill="none" stroke="#3D7A80" stroke-width="52.5" stroke-linecap="round" opacity="0.9"/>
+  <circle cx="450.0" cy="1055.0" r="50.0" fill="#EC6447"/>
+  <path d="M 480.0 993.0 Q 570.0 560 714 640" fill="none" stroke="#EC6447" stroke-width="6" stroke-linecap="round" stroke-dasharray="1 18"/>
+  <circle cx="800" cy="600" r="70" fill="none" stroke="#EC6447" stroke-width="12"/>
+  <text x="80" y="170" font-family="Futura, 'Avenir Next', 'Century Gothic', 'Trebuchet MS', sans-serif" font-size="76" font-weight="500" fill="#1E3557">Shows you</text>
+  <text x="80" y="256" font-family="Futura, 'Avenir Next', 'Century Gothic', 'Trebuchet MS', sans-serif" font-size="76" font-weight="500" fill="#1E3557">the way.</text>
+  <text x="80" y="360" font-family="Futura, 'Avenir Next', 'Century Gothic', 'Trebuchet MS', sans-serif" font-size="76" font-weight="500" fill="#EC6447">You take</text>
+  <text x="80" y="446" font-family="Futura, 'Avenir Next', 'Century Gothic', 'Trebuchet MS', sans-serif" font-size="76" font-weight="500" fill="#EC6447">the step.</text>
+  <text x="80" y="1290" font-family="Futura, 'Avenir Next', 'Century Gothic', 'Trebuchet MS', sans-serif" font-size="40" font-weight="500" letter-spacing="0.8" fill="#EFE8DC">Screen Tutor</text>
+  <rect width="1080" height="1350" fill="#fff" filter="url(#grain)" class="m" pointer-events="none"/>
+</svg>
