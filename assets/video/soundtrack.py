@@ -28,13 +28,14 @@ INSTRUCT = {
 
 # scene: (minimum length, pause before the first line, hold after the last line)
 SCENES = {
-    "s1": (5.0, 0.6, 0.6), "s2": (4.8, 2.6, 0.7), "s3": (6.5, 0.4, 0.7), "s4": (5.4, 0.4, 1.0),
+    "s1": (5.0, 0.6, 0.6), "s2": (5.6, 1.2, 0.7), "s3": (6.5, 0.4, 0.7), "s4": (5.4, 0.4, 1.0),
     "s5": (8.0, 0.3, 0.6), "s5b": (6.0, 0.3, 1.8), "s6": (4.6, 0.5, 0.9), "s7": (5.0, 0.5, 2.0),
 }
 # (scene, cue, speaker, pause after, English, French)
 LINES = [
     ("s1", "intro", NARRATOR, 0.0, "Every team has a Claire. The one who knows how the software really works.",
      "Chaque équipe a sa Claire. Celle qui sait vraiment comment marche le logiciel."),
+    ("s2", "explains", NARRATOR, 0.3, "So every day, she explains it.", "Alors, chaque jour, elle réexplique."),
     ("s2", "again", NARRATOR, 0.0, "Again… and again.", "Encore… et encore."),
     ("s3", "record", NARRATOR, 0.4, "With Screen Tutor, Claire does it once, explaining it out loud.",
      "Avec Screen Tutor, Claire le fait une fois, en l'expliquant à voix haute."),
@@ -90,7 +91,7 @@ def voice_lines(lang: str) -> dict[str, np.ndarray]:
         text = fr if lang == "fr" else en
         path = folder / f"{cue}.wav"
         meta = folder / f"{cue}.txt"
-        too_long = path.exists() and len(read_wav(path)) / RATE > expected_length(text) * 1.3
+        too_long = path.exists() and len(read_wav(path)) / RATE > expected_length(text) * 2.5  # only a runaway take
         if not path.exists() or meta.read_text() != f"{speaker}|{text}" or too_long:
             if model is None:
                 from mlx_audio.tts.utils import load_model
