@@ -78,6 +78,14 @@ screen-tutor --tutorial tutorials/resolve-soft-glow.tutor.md
 
 Switch to the app and press the hotkey once to start; each action then brings the next step, with its number in the caption ("Step 3/10"). A tutorial can also be loaded from a URL. See [`tutorials/`](tutorials/README.md) for the format and a first tutorial (a soft glow on highlights in DaVinci Resolve).
 
+Creators don't have to write the file by hand: they can record it.
+
+```bash
+screen-tutor --record --author "Your Name"
+```
+
+Switch to the app within 5 s and do the task once, as you would on camera. Hold the hotkey to say why a step matters or what to avoid. Press Ctrl+C in the terminal when you are done: Claude turns the clicks, shortcuts, typed text and your comments into a `.tutor.md` (about a minute), dropping the clicks that led nowhere and keeping your words as tips. Read it over before sharing. The raw recording is kept in `~/Library/Application Support/screen-tutor/recordings`.
+
 ## Icon atlas
 
 So that Claude recognizes small unlabeled icons, Screen Tutor learns their names from the app's tooltips:
@@ -125,6 +133,7 @@ An energy gate drops recordings without speech: on silence, local engines make u
 
 - `--once "Where is the Color page?"`: a single typed question, no hotkey.
 - `--tutorial FILE_OR_URL`: play a creator's tutorial.
+- `--record [OUT]`, `--author NAME`: record a demonstration and write a playable tutorial from it.
 - `--hotkey`: a lone key (`right_option`, `right_cmd`, `right_ctrl`, `right_shift`) or a combination (`"ctrl+alt+cmd+t"`).
 - `--mic MacBook`: forces a microphone by part of its name (otherwise the system one). Handy with AirPods: macOS often makes them the default input while they are attached to the iPhone and send no sound. The app detects it and tells you.
 - `--model opus` or `haiku` (or `SCREEN_TUTOR_MODEL`).
@@ -159,6 +168,7 @@ uv run pytest
 - `screen_tutor/player.py`: audio player in a separate process that can be killed instantly.
 - `screen_tutor/overlay.py`: transparent AppKit window, circle + label + caption, on the screen being explained.
 - `screen_tutor/hotkey.py`: global hold-to-talk hotkey through `NSEvent` (follows the keyboard layout, AZERTY included).
+- `screen_tutor/record.py`: record mode: actions, screenshots and spoken comments, then Claude writes the tutorial.
 - `screen_tutor/tutorial.py`: the `*.tutor.md` format and what Claude keeps in mind while playing one.
 - `screen_tutor/i18n.py`: captions and messages in English and French.
 - `screen_tutor/ui.py`: the typed-question dialog.

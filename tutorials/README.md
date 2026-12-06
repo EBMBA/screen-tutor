@@ -12,6 +12,21 @@ screen-tutor --tutorial https://raw.githubusercontent.com/EBMBA/screen-tutor/mai
 
 Screen Tutor loads the tutorial and tells you when it is ready. Switch to the app, press the hotkey once, and the first step appears. After that, every click or shortcut you make brings the next step. Hold the hotkey at any time to ask a question out loud; the tutorial then resumes where you were.
 
+## Recording one
+
+The quickest way: do the task once and let Screen Tutor write the file.
+
+```bash
+screen-tutor --record --author "Your Name"
+```
+
+1. Switch to the app within 5 seconds.
+2. Do the task, at your own pace. Only actions in that app are recorded.
+3. Hold the hotkey (Right Option) to comment a step out loud: why it matters, the trap to avoid. Your words become the step's tip.
+4. Press Ctrl+C in the terminal. Claude writes the `.tutor.md` from the screenshots, the controls you used and your comments, and drops the clicks that led nowhere.
+
+Read it over and adjust before sharing: you are the expert.
+
 ## Writing one
 
 A tutorial is a Markdown file ending in `.tutor.md`: a short header, an introduction, then one `##` section per step.

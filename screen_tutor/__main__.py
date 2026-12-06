@@ -82,6 +82,10 @@ def main() -> None:
                                       "default: the system microphone")
     parser.add_argument("--tutorial", metavar="FILE_OR_URL",
                         help="play a creator's tutorial (*.tutor.md): Screen Tutor guides you through its steps")
+    parser.add_argument("--record", nargs="?", const="", metavar="OUT",
+                        help="record a demonstration and write a playable tutorial from it "
+                             "(OUT: the *.tutor.md to write; default: named after its title)")
+    parser.add_argument("--author", help="author name written in recorded tutorials")
     parser.add_argument("--learn-icons", action="store_true",
                         help="learn the icon names of the frontmost app (hovers their tooltips)")
     args = parser.parse_args()
@@ -89,6 +93,10 @@ def main() -> None:
     set_language(args.language)
     if args.learn_icons:
         learn_icons(args.model)
+        return
+    if args.record is not None:
+        from .record import record_main
+        record_main(args)
         return
 
     app = NSApplication.sharedApplication()
