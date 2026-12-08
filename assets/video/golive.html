@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html>
+<!--
+  "Go-live day", 1080x1080: a company switches to a new CRM, the trainer records each key task once,
+  everyone is guided in the real tool. Same pipeline as ad.html: soundtrack.py --film=golive writes
+  timing-golive-<lang>.json, render.mjs --film=golive renders it.
+-->
+<head>
+<meta charset="utf-8">
+<title>Screen Tutor: go-live day</title>
+<link rel="stylesheet" href="film.css">
+<style>
+  .crm { position: absolute; width: 900px; height: 560px; background: #FBFAF7; border-radius: 18px; overflow: hidden;
+         box-shadow: 0 30px 70px rgba(30,53,87,.22); font-family: "Helvetica Neue", sans-serif; transform-origin: 0 0; }
+  .crm .bar { height: 48px; background: #E6E1D8; display: flex; align-items: center; padding-left: 20px; gap: 9px; font-size: 19px; color: #6B6B6B; }
+  .crm .bar i { width: 14px; height: 14px; border-radius: 50%; background: #D3CCC0; display: inline-block; }
+  .crm .bar span { margin-left: 16px; }
+  .crm .side { position: absolute; left: 0; top: 48px; bottom: 0; width: 220px; background: #1F3A3D; padding-top: 18px; }
+  .crm .side b { display: block; color: white; font-size: 24px; padding: 4px 26px 18px; letter-spacing: .5px; }
+  .crm .side b em { color: var(--orange); font-style: normal; }
+  .crm .side div { color: #B9CFCC; font-size: 19px; padding: 12px 26px; }
+  .crm .side .on { background: #2D5154; color: white; font-weight: 600; border-left: 5px solid var(--orange); }
+  .col { position: absolute; top: 64px; width: 150px; height: 34px; border-radius: 8px; background: #E9E4DA; font-size: 17px;
+         font-weight: 600; color: #3C4656; display: flex; align-items: center; padding-left: 12px; }
+  .deal { position: absolute; width: 150px; height: 70px; border-radius: 10px; background: white; border: 2px solid #DDD7CC;
+          padding: 9px 12px; font-size: 16px; color: #22304A; font-weight: 600; line-height: 1.3; }
+  .deal small { display: block; color: #7A8290; font-weight: 500; }
+  .btn { position: absolute; height: 46px; border-radius: 10px; background: #2D5154; color: white; font-size: 18px; font-weight: 600;
+         display: flex; align-items: center; justify-content: center; }
+  .btn.light { background: #E9E4DA; color: #22304A; }
+  .line { position: absolute; height: 14px; border-radius: 7px; background: #E6E1D8; }
+  .mini { position: absolute; width: 450px; height: 280px; }
+  .chip { position: absolute; font-family: Futura, sans-serif; font-size: 15px; letter-spacing: 3px; text-transform: uppercase;
+          background: var(--ink); color: var(--paper); padding: 5px 12px; border-radius: 6px; z-index: 6; }
+  .card { position: absolute; width: 330px; height: 150px; background: #FBF7EF; border-radius: 6px; padding: 22px 26px;
+          box-shadow: 0 2px 0 #E2D9C8, 0 20px 40px rgba(30,53,87,.14); }
+  .card .t { font: 700 30px Rockwell, serif; filter: url(#press); }
+  .card .by { font-family: Futura, sans-serif; color: var(--teal); font-size: 14px; letter-spacing: 2.5px; text-transform: uppercase; margin-top: 10px; }
+  .tick { position: absolute; width: 44px; height: 44px; border-radius: 50%; background: var(--forest); color: white; z-index: 4;
+          font: 700 26px "Avenir Next"; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 5px var(--paper); }
+  .qb { position: absolute; border-radius: 26px; padding: 14px 20px; font-size: 22px; font-weight: 600; line-height: 1.2; max-width: 300px;
+        mix-blend-mode: multiply; }
+  .qb.light { color: var(--paper); mix-blend-mode: normal; }
+</style>
+</head>
+<body>
+<script src="film.js"></script>
+<section class="scene" id="s1"></section>
+<section class="scene" id="s2"></section>
+<section class="scene" id="s3"></section>
+<section class="scene" id="s4"></section>
+<section class="scene" id="s5"></section>
+<section class="scene" id="s6"></section>
+<section class="scene" id="s7"></section>
+
+<script>
+const L = {
+  s1script: "Monday, 9:00", s1serif: "Go-live.", s1caps: "The whole company switches to Nova CRM",
+  questions: ["Where are my contacts?", "How do I log a call?", "Where's my pipeline?!", "Can I export this?",
+              "Why is it all green?", "Password… again?", "Where did my notes go?", "How do I create a deal?",
+              "Is this the new one?", "Who has access?", "How do I filter?", "Where's the old button?",
+              "Do we still use Excel?", "Help!"],
+  people: "500 people. 3 trainers.", same: "the same questions, a thousand times…",
+  s3script: "Before go-live,", s3serif: "record once.",
+  tasks: [["Log a call", 3], ["Create a deal", 4], ["Move a deal", 2], ["Find my contacts", 3]],
+  by: "Sofia · Nova CRM", steps: "steps", ready: "Ready for day one", sofia: "“Open the contact, then Log activity…”",
+  s4script: "Day one,", s4serif: "everyone's guided.",
+  roles: ["Sales · step 2 of 4", "Support · step 1 of 3", "Finance · step 3 of 5", "Marketing · step 2 of 3"],
+  s5script: "Stuck?", s5serif: "Just ask.", malik: "How do I move this deal to negotiation?",
+  reply: "Drag it to Negotiation. It’s in Sofia’s tutorial.",
+  s6serif: "Teach once.", s6script: "everyone learns by doing.",
+  end1: "Go-live,", end2: "without the queue.", end3: "Free & open source · macOS · powered by Claude",
+};
+// the timing for previews; render.mjs gives the real one (timing-golive-en.json) before the page loads
+const TIMING = window.TIMING || {"scenes": {"s1": 0, "s2": 5.1, "s3": 12.9, "s4": 20.5, "s5": 26.7, "s6": 36.8, "s7": 41.9},
+  "cues": {"golive": .6, "golive_end": 4.4, "people": 5.6, "people_end": 8.2, "same": 8.5, "same_end": 11.3, "record": 13.3,
+  "record_end": 20.1, "dayone": 20.9, "dayone_end": 26.1, "stuck": 27.0, "stuck_end": 29.8, "malik": 30.1, "malik_end": 32.5,
+  "reply": 32.8, "reply_end": 35.2, "teach": 37.2, "teach_end": 41.5, "end": 42.4, "end_end": 46.1}, "duration": 47.4};
+const S = TIMING.scenes, C = TIMING.cues;
+window.DURATION = TIMING.duration;
+const ORDER = ["s1", "s2", "s3", "s4", "s5", "s6", "s7"];
+
+// ---------- the cast ----------
+const SOFIA = { skin: 2, hair: "black", style: "bun", suit: "teal", turn: .3, pocket: true };
+const MALIK = { skin: 3, hair: "black", style: "short", suit: "coral", sweater: true, turn: .35 };
+const STYLES = ["short", "bob", "slick", "long", "bun", "afro", "bald"], HAIRS = ["black", "brown", "white", "auburn", "blond", "gray", "red"];
+const SUITS = ["gray", "char", "cream", "brick", "mustard", "ink", "sage", "slate", "teal"];
+function someone(i) {  // a varied, repeatable crowd
+  const r = n => (i * 7919 + n * 104729) % 97 / 97;
+  return { skin: Math.floor(r(1) * 5), hair: HAIRS[Math.floor(r(2) * 7)], style: STYLES[Math.floor(r(3) * 7)],
+           suit: SUITS[Math.floor(r(4) * 9)], tie: r(5) > .6 ? ["#9E3527", "#1E3557", "#E2B046"][i % 3] : null,
+           glasses: r(6) > .7, turn: (r(7) - .5) * 1.4, arms: r(8) > .8 };
+}
+function crowd(parent, prefix, top) {
+  const rows = [[11, 100, 116, top], [10, 116, 136, top + 96], [8, 150, 170, top + 206]];
+  const ids = [];
+  rows.forEach(([n, step, w, y], r) => {
+    for (let i = 0; i < n; i++) {
+      const id = `${prefix}${r}_${i}`;
+      fig(parent, id, person(someone(r * 20 + i + 3)), -30 + i * step + (r % 2) * step / 2 - (r === 2 ? 40 : 0), y, w);
+      ids.push(id);
+    }
+  });
+  return ids;
+}
+
+// ---------- the new tool ----------
+const COLS = ["Lead", "Qualified", "Negotiation", "Won"];
+const DEALS = [[["Acme Corp", "€12k"], ["Hooli", "€30k"]], [["Initech", "€21k"], ["Globex", "€8k"]], [["Umbrella", "€5k"]],
+               [["Stark Ind.", "€15k"], ["Wayne Co.", "€9k"]]];
+const colX = i => 240 + i * 162;
+function crm(id, view, x, y, scale = 1) {
+  const nav = ["Home", "Contacts", "Deals", "Activities", "Reports"], on = view === "pipeline" ? 2 : 1;
+  let main = "";
+  if (view === "pipeline") {
+    COLS.forEach((c, i) => {
+      main += `<div class="col" style="left:${colX(i)}px">${c}</div>`;
+      DEALS[i].forEach(([name, value], k) => {
+        const drag = i === 1 && k === 0 ? ` id="${id}drag"` : "";
+        main += `<div class="deal"${drag} style="left:${colX(i)}px;top:${112 + k * 84}px">${name}<small>${value}</small></div>`;
+      });
+    });
+  } else {
+    main = `<div class="abs" style="left:260px;top:72px;font:600 30px 'Helvetica Neue';color:#22304A">Dana Reyes</div>
+      <div class="abs" style="left:260px;top:114px;font-size:19px;color:#7A8290">Umbrella · Head of Operations</div>
+      <div class="btn light" style="left:260px;top:164px;width:110px">Call</div>
+      <div class="btn light" style="left:384px;top:164px;width:110px">Email</div>
+      <div class="btn" style="left:508px;top:164px;width:170px">Log activity</div>
+      ${[0, 1, 2, 3].map(k => `<div class="line" style="left:260px;top:${254 + k * 46}px;width:${560 - k * 90}px"></div>`).join("")}`;
+  }
+  return `<div class="crm" id="${id}" style="left:${x}px;top:${y}px;transform:scale(${scale})">
+    <div class="bar"><i></i><i></i><i></i><span>Nova CRM — ${view === "pipeline" ? "Pipeline" : "Contact"}</span></div>
+    <div class="side"><b><em>✦</em> Nova</b>${nav.map((n, i) => `<div class="${i === on ? "on" : ""}">${n}</div>`).join("")}</div>
+    ${main}<div class="ring" id="${id}ring" style="opacity:0"></div>
+    <div class="cursor" id="${id}cur" style="opacity:0"><svg width="38" height="50"><use href="#arrow"/></svg></div></div>`;
+}
+const RINGS = {  // what the tutor circles, in the window's own pixels
+  negotiation: { x: colX(2) - 12, y: 50, w: 174, h: 62 }, log: { x: 492, y: 148, w: 202, h: 78 },
+  email: { x: 370, y: 148, w: 138, h: 78 }, deal: { x: colX(0) - 12, y: 98, w: 174, h: 98 },
+};
+
+// 1. go-live
+headline("s1", "h1", L.s1script, L.s1serif, 50, [76, 150]);
+add("s1", `<div class="caps abs" id="s1caps" style="left:0;right:0;top:370px;text-align:center;font-size:20px;color:var(--teal)">${L.s1caps}</div>
+  <div class="abs" id="band1" style="left:0;right:0;top:430px;bottom:0;background:var(--brick)"></div>
+  <div class="abs" id="sign" style="left:350px;top:460px;width:380px;height:110px;background:#1F3A3D;border-radius:14px;color:white;
+       display:flex;align-items:center;justify-content:center;gap:16px;font:600 44px 'Helvetica Neue';box-shadow:0 18px 40px rgba(0,0,0,.25)">
+       <span style="color:var(--orange)">✦</span> Nova CRM</div>`);
+const CROWD1 = crowd("s1", "c1_", 600);
+
+// 2. three trainers under a pile of questions
+const BUB = ["#E2B046", "#9DC1BF", "#9E3527", "#3A3836", "#E9E1D2", "#86AE9F", "#EC6447"];
+L.questions.forEach((q, k) => {
+  const r = n => { const v = Math.sin(k * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
+  const color = BUB[k % BUB.length];
+  const light = ["#9E3527", "#3A3836", "#EC6447"].includes(color) ? "light" : "";
+  add("s2", `<div class="qb ${light}" id="q${k}" style="left:${20 + (k % 4) * 255 + (Math.floor(k / 4) % 2) * 90 + r(1) * 50 - 40}px;top:${170 + Math.floor(k / 4) * 128 + r(2) * 40}px;background:${color};
+    transform:rotate(${(r(3) - .5) * 10}deg)">${q}</div>`);
+});
+add("s2", `<div class="head" id="pp" style="top:40px;transform:rotate(-2deg)"><span class="serif" id="ppa" style="font-size:92px">${L.people}</span></div>
+  <div class="head" id="sm" style="top:640px;transform:rotate(-3deg)"><span class="script" id="smb" style="font-size:54px;color:var(--coral);white-space:nowrap">${L.same}</span></div>`);
+[[{ ...someone(5), suit: "gray", turn: .4 }, 130], [SOFIA, 400], [{ ...someone(9), suit: "mustard", turn: -.4 }, 670]]
+  .forEach(([p, x], i) => fig("s2", `tr${i}`, person(p), x, 770, 280));
+
+// 3. Sofia records each task once
+headline("s3", "h3", L.s3script, L.s3serif, 40, [70, 120]);
+fig("s3", "sofia3", person(SOFIA), -20, 650, 310);
+add("s3", `<div class="rec" style="left:40px;top:620px;right:auto;position:absolute" id="rec3">REC</div>
+  <div class="bubble l light" id="sv" style="left:30px;top:360px;background:var(--ink);border-color:var(--ink);max-width:300px;font-size:25px">${L.sofia}</div>`);
+L.tasks.forEach(([title, n], k) => add("s3", `<div class="card" id="tk${k}" style="left:${370 + (k % 2) * 355}px;top:${330 + Math.floor(k / 2) * 180}px">
+  <div class="t">${title}</div><div class="by">${L.by} · ${n} ${L.steps}</div></div>`));
+add("s3", `<div class="stamp" id="ready" style="left:540px;top:720px">${L.ready}</div>`);
+
+// 4. day one: everyone guided on their own screen
+headline("s4", "h4", L.s4script, L.s4serif, 30, [66, 96]);
+const MINIS = [["pipeline", 70, 290, "negotiation"], ["contact", 560, 290, "log"], ["pipeline", 70, 640, "deal"], ["contact", 560, 640, "email"]];
+MINIS.forEach(([view, x, y], k) => {
+  add("s4", `<div class="mini" id="mini${k}" style="left:${x}px;top:${y}px">${crm(`m${k}`, view, 0, 0, .5)}</div>
+    <div class="chip" id="chip${k}" style="left:${x + 12}px;top:${y - 16}px">${L.roles[k]}</div>`);
+  fig("s4", `who${k}`, person(k === 0 ? MALIK : someone(30 + k)), x - 40, y + 160, 140);
+});
+
+// 5. stuck? just ask
+headline("s5", "h5", L.s5script, L.s5serif, 34, [96, 112], ["var(--coral)", "var(--ink)"], true);
+add("s5", crm("big", "pipeline", 90, 250));
+fig("s5", "malik", person(MALIK), -30, 720, 270);
+add("s5", `<div class="bubble l light" id="mq" style="left:250px;top:832px;background:var(--coral);border-color:var(--coral);max-width:640px;font-size:27px">${L.malik}</div>
+  <div class="bubble r light" id="mr" style="left:330px;top:950px;background:var(--ink);border-color:var(--ink);max-width:720px;font-size:27px">
+  <span style="display:inline-block;width:24px;height:24px;border-radius:50%;border:5px solid var(--orange);vertical-align:-3px;margin-right:12px"></span>${L.reply}</div>`);
+
+// 6. teach once
+headline("s6", "h6", L.s6script, L.s6serif, 40, [64, 130], ["var(--coral)", "var(--ink)"]);
+document.querySelector("#h6").insertBefore(document.querySelector("#h6b"), document.querySelector("#h6a"));  // the serif first
+add("s6", `<div class="abs" style="left:0;right:0;top:430px;bottom:0;background:var(--brick)"></div>`);
+const CROWD6 = crowd("s6", "c6_", 520);
+const TICKED = [0, 3, 5, 8, 12, 14, 16, 19, 21, 23, 25, 27];
+TICKED.forEach((k, j) => {
+  const el = $(CROWD6[k]), x = parseFloat(el.style.left) + parseFloat(el.style.width) / 2 - 22, y = parseFloat(el.style.top) + 8;
+  add("s6", `<div class="tick" id="tick${j}" style="left:${x}px;top:${y}px">✓</div>`);
+});
+
+// 7. end card
+add("s7", `<img class="logo" id="logo" src="logo-plain.svg" alt="">
+  <div class="head" id="e1" style="top:300px;transform:rotate(-1deg)"><span class="serif" id="e1s" style="font-size:120px">Screen Tutor</span></div>
+  <div class="head" id="e2" style="top:450px"><span class="script" id="e2a" style="font-size:72px;color:var(--teal)">${L.end1}</span>
+    <span class="serif" id="e2b" style="font-size:64px;color:var(--coral)">${L.end2}</span></div>
+  <div class="caps abs" id="e3" style="left:0;right:0;top:575px;text-align:center;font-size:19px;color:var(--teal)">${L.end3}</div>
+  <div class="abs" id="e4" style="left:0;right:0;top:620px;text-align:center;font:700 30px 'Avenir Next';letter-spacing:.5px">github.com/EBMBA/screen-tutor</div>`);
+const END = [someone(1), SOFIA, someone(4), MALIK, someone(7), someone(11), someone(13), someone(17), someone(19)];
+END.forEach((p, i) => fig("s7", `cw${i}`, person(p), -20 + i * 122, 790, 190));
+
+// ---------- motion ----------
+function ring(id, t, from, target, color = "var(--coral)") {
+  const el = $(id), k = back((t - from) / .5);
+  Object.assign(el.style, { left: target.x + "px", top: target.y + "px", width: target.w + "px", height: target.h + "px",
+    opacity: t < from ? 0 : clamp((t - from) / .2), borderColor: color,
+    transform: `scale(${(t < from ? .5 : .5 + .5 * k) * (1 + .03 * Math.sin(t * 6))})` });
+}
+
+function render(t) {
+  ORDER.forEach(id => scene(id, t));
+
+  // 1
+  write($("h1a"), t, C.golive, .8);
+  stamp($("h1b"), t, C.golive + 1.1);
+  show($("s1caps"), t, C.golive + 2.0, .5, 14);
+  pop($("sign"), t, S.s1 + .5, "", .5);
+  CROWD1.forEach((id, i) => rise($(id), t, S.s1 + .2 + (i % 11) * .05 + Math.floor(i / 11) * .12, .5, 120));
+
+  // 2
+  const s2 = S.s2;
+  L.questions.forEach((_, k) => {
+    const at = s2 + .4 + 3.4 * Math.pow(k / 14, .8), el = $(`q${k}`), base = el.dataset.base || el.style.transform;
+    el.dataset.base = base;
+    pop(el, t, at, base);
+    if (t > C.same) el.style.opacity = Math.min(parseFloat(el.style.opacity), 1 - .55 * p(t, C.same, C.same + .3));
+  });
+  stamp($("ppa"), t, C.people);
+  write($("smb"), t, C.same + .1, .9);
+  ["tr0", "tr1", "tr2"].forEach((id, i) => rise($(id), t, s2 + .1 + i * .08));
+
+  // 3
+  const s3 = S.s3;
+  write($("h3a"), t, s3 + .25, .6);
+  stamp($("h3b"), t, s3 + .8);
+  rise($("sofia3"), t, s3 + .2);
+  $("rec3").style.opacity = t < s3 + .6 ? 0 : .55 + .45 * Math.abs(Math.cos((t - s3) * 2.4));
+  pop($("sv"), t, s3 + .8);
+  L.tasks.forEach((_, k) => stamp($(`tk${k}`), t, s3 + 1.4 + k * .6, `rotate(${[-1.5, 1, 1.5, -1][k]}deg)`));
+  stamp($("ready"), t, C.record_end + .1, "rotate(-5deg)");
+
+  // 4
+  const s4 = S.s4;
+  write($("h4a"), t, C.dayone, .5);
+  stamp($("h4b"), t, C.dayone + .6);
+  MINIS.forEach(([view, x, y, target], k) => {
+    show($(`mini${k}`), t, s4 + .2 + k * .12, .5, 40);
+    show($(`chip${k}`), t, s4 + .5 + k * .12, .4, 10);
+    rise($(`who${k}`), t, s4 + .4 + k * .12, .5, 80);
+    ring(`m${k}ring`, t, s4 + 1.2 + k * .35, RINGS[target]);
+  });
+
+  // 5
+  const s5 = S.s5;
+  write($("h5a"), t, C.stuck, .4);
+  stamp($("h5b"), t, C.stuck + .5);
+  show($("big"), t, s5 + .2, .6, 60);
+  rise($("malik"), t, s5 + .3);
+  pop($("mq"), t, C.malik - .1);
+  pop($("mr"), t, C.reply - .1);
+  const grab = C.reply_end + .2, done = t > grab + .9;
+  ring("bigring", t, C.reply, RINGS.negotiation, done ? "var(--forest)" : "var(--coral)");
+  const cur = $("bigcur"), card = $("bigdrag");
+  const from = [colX(1) + 75, 147], to = [colX(2) + 75, 231];
+  const [cx, cy] = along(t, [[C.reply, 760, 470], [grab - .05, from[0], from[1]], [grab + .1, from[0], from[1]], [grab + .9, to[0], to[1]]]);
+  Object.assign(cur.style, { left: cx + "px", top: cy + "px", opacity: t > C.reply ? 1 : 0 });
+  const dragging = t > grab, k = clamp((t - grab - .1) / .8);
+  Object.assign(card.style, { left: colX(1) + (colX(2) - colX(1)) * ease(k) + "px", top: 112 + (196 - 112) * ease(k) + "px",
+    transform: dragging && !done ? "rotate(3deg) scale(1.04)" : "none", zIndex: 5,
+    borderColor: done ? "var(--forest)" : "#DDD7CC", boxShadow: dragging && !done ? "0 14px 24px rgba(0,0,0,.18)" : "none" });
+
+  // 6
+  const s6 = S.s6;
+  stamp($("h6b"), t, C.teach);
+  write($("h6a"), t, C.teach + 1.3, .9);
+  CROWD6.forEach((id, i) => rise($(id), t, s6 + .1 + (i % 11) * .04 + Math.floor(i / 11) * .1, .5, 100));
+  TICKED.forEach((_, j) => pop($(`tick${j}`), t, s6 + .9 + j * .12));
+
+  // 7
+  const s7 = S.s7;
+  pop($("logo"), t, s7 + .2, "", .5);
+  stamp($("e1s"), t, C.end);
+  write($("e2a"), t, C.end + 1.0, .6);
+  stamp($("e2b"), t, C.end + 1.6);
+  show($("e3"), t, C.end + 2.3, .4, 10); show($("e4"), t, C.end + 2.5, .4, 10);
+  END.forEach((_, i) => {
+    const at = s7 + .3 + i * .06, k = back((t - at) / .5);
+    const hop = t > C.end + 1.6 ? Math.abs(Math.sin(Math.PI * (t - C.end) / BEAT + i * .9)) * 26 : 0;
+    $(`cw${i}`).style.transform = `translateY(${(1 - k) * 200 - hop}px)`;
+    $(`cw${i}`).style.opacity = clamp((t - at) / .15);
+  });
+}
+window.render = render;
+if (!location.search.includes("still")) {
+  const start = performance.now();
+  (function loop() { render(((performance.now() - start) / 1000) % TIMING.duration); requestAnimationFrame(loop); })();
+} else render(0);
+</script>
+</body>
+</html>

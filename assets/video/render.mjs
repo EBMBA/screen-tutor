@@ -4,6 +4,7 @@
 // Run soundtrack.py first: it writes the timeline (timing-<lang>.json) and the sound (.cache/mix-<lang>.wav).
 //   node assets/video/render.mjs            -> assets/share/screen-tutor-ad.mp4 (English)
 //   node assets/video/render.mjs fr         -> assets/share/screen-tutor-ad-fr.mp4
+//   node assets/video/render.mjs en --film=golive  -> assets/share/screen-tutor-golive.mp4
 //   node assets/video/render.mjs en --at=3,14 --stills=DIR   -> a few frames as PNG, to check the layout
 //
 // The picture is kept in .cache/picture-<lang>.mp4: when neither the scene nor the timeline changed
@@ -17,22 +18,24 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const lang = process.argv[2] === "fr" ? "fr" : "en";
-const out = path.join(here, "..", "share", lang === "fr" ? "screen-tutor-ad-fr.mp4" : "screen-tutor-ad.mp4");
 const option = name => (process.argv.find(a => a.startsWith(`--${name}=`)) || "").split("=")[1];
+const film = option("film") || "ad";  // ad.html, or golive.html
+const tag = film === "ad" ? lang : `${film}-${lang}`;
+const out = path.join(here, "..", "share", `screen-tutor-${film}${lang === "fr" ? "-fr" : ""}.mp4`);
 const FPS = 30, SIZE = 1080, PORT = 9333;
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const cache = path.join(here, ".cache");
-const timing = path.join(here, `timing-${lang}.json`);
-const picture = path.join(cache, `picture-${lang}.mp4`);
-const sound = path.join(cache, `mix-${lang}.wav`);
+const timing = path.join(here, `timing-${tag}.json`);
+const picture = path.join(cache, `picture-${tag}.mp4`);
+const sound = path.join(cache, `mix-${tag}.wav`);
 
 // everything the picture depends on
-const inputs = [path.join(here, "ad.html"), timing, path.join(here, "logo-plain.svg"),
+const inputs = [path.join(here, `${film}.html`), path.join(here, "film.js"), path.join(here, "film.css"), timing, path.join(here, "logo-plain.svg"),
                 path.join(here, "..", lang === "fr" ? "app-window-fr.png" : "app-window.png")];
 const hash = crypto.createHash("sha1");
 for (const file of inputs) if (fs.existsSync(file)) hash.update(fs.readFileSync(file));
 const key = hash.digest("hex");
-const stamp = path.join(cache, `picture-${lang}.sha1`);
+const stamp = path.join(cache, `picture-${tag}.sha1`);
 
 function mux() {
   const audio = fs.existsSync(sound) ? ["-i", sound, "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "192k", "-shortest"] : [];
@@ -86,7 +89,7 @@ const evaluate = async expression => (await send("Runtime.evaluate", { expressio
 try {
   await send("Page.enable");
   await send("Emulation.setDeviceMetricsOverride", { width: SIZE, height: SIZE, deviceScaleFactor: 1, mobile: false });
-  const url = `file://${path.join(here, "ad.html")}?still#${lang}`;
+  const url = `file://${path.join(here, `${film}.html`)}?still#${lang}`;
   if (fs.existsSync(timing)) {
     await send("Page.addScriptToEvaluateOnNewDocument", { source: `window.TIMING = ${fs.readFileSync(timing, "utf8")};` });
   }

@@ -1,0 +1,34 @@
+{
+ "scenes": {
+  "s1": 0.0,
+  "s2": 5.129,
+  "s3": 12.881,
+  "s4": 20.522,
+  "s5": 26.699,
+  "s6": 37.412,
+  "s7": 42.506
+ },
+ "cues": {
+  "golive": 0.6,
+  "golive_end": 4.429,
+  "people": 5.629,
+  "people_end": 7.687,
+  "same": 8.037,
+  "same_end": 12.081,
+  "record": 13.281,
+  "record_end": 19.522,
+  "dayone": 20.922,
+  "dayone_end": 25.499,
+  "stuck": 26.999,
+  "stuck_end": 29.118,
+  "malik": 29.418,
+  "malik_end": 31.729,
+  "reply": 32.029,
+  "reply_end": 35.212,
+  "teach": 37.812,
+  "teach_end": 41.506,
+  "end": 43.006,
+  "end_end": 45.96
+ },
+ "duration": 47.96
+}

@@ -6,6 +6,7 @@ visual event is a cue on a spoken line. ad.html reads timing-<lang>.json, render
     uv run python assets/video/soundtrack.py en      (then: node assets/video/render.mjs en)
     uv run python assets/video/soundtrack.py fr
     uv run python assets/video/soundtrack.py en --music=song.mp3   (your own music instead of the choir)
+    uv run python assets/video/soundtrack.py en --film=golive   (the second film, scripted in golive.py)
     uv run python assets/video/soundtrack.py en --keep-timing      (a sound-only change: render.mjs then only
                                                                     puts the new sound on the cached picture)
 """
@@ -90,9 +91,29 @@ def expected_length(text: str) -> float:
     return 0.068 * len(text) + 0.6  # seconds, at the model's own pace
 
 
+FILM = "ad"  # which film's script: this file's (ad), or golive.py's
+
+
+def tag(lang: str) -> str:
+    return lang if FILM == "ad" else f"{FILM}-{lang}"
+
+
+def use_film(name: str) -> None:
+    """Swaps in another film's script (golive.py) for the voices, the timeline and the effects."""
+    global FILM, SCENES, LINES, EARLIEST, STYLE, effects
+    if name == "ad":
+        return
+    import importlib
+    film = importlib.import_module(name)
+    FILM, SCENES, LINES, EARLIEST, STYLE = name, film.SCENES, film.LINES, film.EARLIEST, film.STYLE
+    INSTRUCT.update(film.INSTRUCT)
+    kit = sys.modules[__name__]
+    effects = lambda duration, cues, scenes: film.effects(duration, cues, scenes, kit)  # noqa: E731
+
+
 def voice_lines(lang: str) -> dict[str, np.ndarray]:
     """Each line once; a line already spoken is reused (delete .cache to say it again)."""
-    folder = CACHE / f"vo-{lang}"
+    folder = CACHE / f"vo-{tag(lang)}"
     folder.mkdir(parents=True, exist_ok=True)
     model, out = None, {}
     for scene, cue, speaker, _, en, fr in LINES:
@@ -246,7 +267,7 @@ def effects(duration: float, cues: dict, scenes: dict) -> np.ndarray:
 
 def mix(lang: str, track: str | None = None, keep_timing: bool = False) -> Path:
     voices = voice_lines(lang)
-    saved = HERE / f"timing-{lang}.json"
+    saved = HERE / f"timing-{tag(lang)}.json"
     if keep_timing and saved.exists():
         # a sound-only change: the picture keeps its timeline, each line keeps its start
         timing = json.loads(saved.read_text())
@@ -274,7 +295,7 @@ def mix(lang: str, track: str | None = None, keep_timing: bool = False) -> Path:
     fx = effects(duration, cues, scenes) * 0.45
     stereo = bed + (vo + fx)[:, None]
     stereo /= max(np.abs(stereo).max() / 0.95, 1)
-    out = CACHE / f"mix-{lang}.wav"
+    out = CACHE / f"mix-{tag(lang)}.wav"
     write_wav(out, stereo.reshape(-1), channels=2)
     print(f"[mix] {out} ({duration:.1f} s)")
     return out
@@ -283,4 +304,5 @@ def mix(lang: str, track: str | None = None, keep_timing: bool = False) -> Path:
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     own = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--music=")), None)
+    use_film(next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--film=")), "ad"))
     mix(args[0] if args else "en", own, keep_timing="--keep-timing" in sys.argv)

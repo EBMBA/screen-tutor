@@ -48,6 +48,12 @@ The sound is made locally: the voice-over by Qwen3-TTS (narrator *ryan*, Claire 
 uv run python assets/video/soundtrack.py en && node assets/video/render.mjs en
 ```
 
+A second film, *Go-live day* (`screen-tutor-golive.mp4`: a company switches to a new CRM, the trainer records each key task once, everyone is guided in the real tool), shares the same style: `film.css` and `film.js` hold the palette, the people, the type and the motion; `golive.html` and `golive.py` hold its picture and its script.
+
+```bash
+uv run python assets/video/soundtrack.py en --film=golive && node assets/video/render.mjs en --film=golive
+```
+
 Use `fr` for the French version, and `--music=song.mp3` with `soundtrack.py` to put your own track under the voice instead of the choir.
 
 ## Files
@@ -63,6 +69,7 @@ Use `fr` for the French version, and `--music=song.mp3` with `soundtrack.py` to 
 | `share/square.jpg` | Square post, 1080×1080 |
 | `share/poster.jpg` | Portrait post or poster, 1080×1350 |
 | `share/screen-tutor-ad.mp4`, `share/screen-tutor-ad-fr.mp4` | ~50 s product ad for teams, 1080×1080, with voice-over and an a cappella bed (see "The ad" below) |
+| `share/screen-tutor-golive.mp4` | ~48 s "Go-live day" film: rolling out a new tool to a whole company |
 | `app-window.png`, `app-window-fr.png` | The Mac app's window |
 | `share/linkedin-carousel.pdf`, `carousel/` | LinkedIn carousel, 8 slides 1080×1350 (post it as a document) |
 
