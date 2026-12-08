@@ -103,12 +103,79 @@ def import_tutorial(source: str, folder: Path = TUTORIALS) -> Path:
     return out
 
 
+# ---- settings: what the Settings window offers, and how it reaches the engine ----
+
+# (value, name, module needed, API key needed); the first is the default
+TTS_OPTIONS = [("qwen", "Qwen3-TTS", "mlx_audio", None), ("say", "macOS", None, None),
+               ("elevenlabs", "ElevenLabs", "httpx", "ELEVENLABS_API_KEY")]
+STT_OPTIONS = [("parakeet", "Parakeet", "parakeet_mlx", None), ("whisper", "Whisper", "mlx_whisper", None),
+               ("voxtral", "Voxtral (Mistral)", "httpx", "MISTRAL_API_KEY"), ("none", "", None, None)]
+QWEN_VOICES = ["serena", "vivian", "ryan", "aiden", "eric", "dylan", "uncle_fu", "ono_anna", "sohee"]
+API_KEYS = ("ELEVENLABS_API_KEY", "MISTRAL_API_KEY")
+KEYCHAIN_SERVICE = "screen-tutor"
+
+
+def installed(module: str | None) -> bool:
+    if not module:
+        return True
+    import importlib.util
+    return importlib.util.find_spec(module) is not None
+
+
+_SAY_VOICE = re.compile(r"^(.+?)\s+([a-z]{2}_[A-Z0-9]+)\s+#")
+
+
+def say_voices(language: str, listing: str | None = None) -> list[str]:
+    """The macOS voices for a language (fr or en), from `say -v ?`."""
+    if listing is None:
+        listing = subprocess.run(["say", "-v", "?"], capture_output=True, text=True).stdout
+    voices = []
+    for line in listing.splitlines():
+        m = _SAY_VOICE.match(line)
+        if m and m.group(2).startswith(f"{language}_") and m.group(1).strip() not in voices:
+            voices.append(m.group(1).strip())
+    return voices
+
+
+def microphones() -> list[str]:
+    try:
+        import sounddevice as sd
+        return [d["name"] for d in sd.query_devices() if d["max_input_channels"] > 0]
+    except Exception:
+        return []
+
+
+def get_key(name: str) -> str:
+    """An API key from the macOS Keychain ("" when there is none)."""
+    proc = subprocess.run(["security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", name, "-w"],
+                          capture_output=True, text=True)
+    return proc.stdout.strip() if proc.returncode == 0 else ""
+
+
+def set_key(name: str, value: str) -> None:
+    """Stores the key in the Keychain (an empty value removes it)."""
+    subprocess.run(["security", "delete-generic-password", "-s", KEYCHAIN_SERVICE, "-a", name], capture_output=True)
+    if value:
+        subprocess.run(["security", "add-generic-password", "-U", "-s", KEYCHAIN_SERVICE, "-a", name, "-w", value],
+                       capture_output=True, check=True)
+
+
+def engine_env() -> dict[str, str]:
+    """The API keys saved in the Keychain, for the engine's environment (keys already set win)."""
+    env = {}
+    for name in API_KEYS:
+        if not os.environ.get(name) and (value := get_key(name)):
+            env[name] = value
+    return env
+
+
 # Claude models offered in the window: (alias given to `claude --model`, name shown); None keeps Claude Code's default
 MODELS = [(None, ""), ("fable", "Fable"), ("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku")]
 
 
 def engine_command(mode: str, *, tutorial: Path | None = None, language: str = "fr", author: str = "",
-                   mute: bool = False, model: str | None = None, extra: list[str] | None = None) -> list[str]:
+                   mute: bool = False, model: str | None = None, tts: str | None = None, voice: str | None = None,
+                   stt: str | None = None, mic: str | None = None, extra: list[str] | None = None) -> list[str]:
     """The child process for a mode: help (free questions), play (a tutorial) or record."""
     cmd = [sys.executable, "-u", "-m", "screen_tutor", "--language", language]
     if mode == "play":
@@ -121,8 +188,9 @@ def engine_command(mode: str, *, tutorial: Path | None = None, language: str = "
         raise ValueError(f"unknown mode {mode}")
     if mute:
         cmd.append("--mute")
-    if model:
-        cmd += ["--model", model]
+    for flag, value in (("--model", model), ("--tts", tts), ("--voice", voice), ("--stt", stt), ("--mic", mic)):
+        if value:
+            cmd += [flag, value]
     return cmd + (extra or [])
 
 
@@ -138,11 +206,11 @@ class Engine:
     def running(self) -> bool:
         return self.proc is not None and self.proc.poll() is None
 
-    def start(self, mode: str, cmd: list[str]) -> None:
+    def start(self, mode: str, cmd: list[str], env: dict[str, str] | None = None) -> None:
         if self.running:
             raise RuntimeError("Screen Tutor is already running")
         self.mode = mode
-        env = dict(os.environ, PYTHONUNBUFFERED="1")
+        env = dict(os.environ, PYTHONUNBUFFERED="1", **(env or {}))
         self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                      text=True, bufsize=1, env=env)
         threading.Thread(target=self._read, args=(self.proc,), daemon=True).start()

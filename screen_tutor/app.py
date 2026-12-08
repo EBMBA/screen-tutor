@@ -23,6 +23,8 @@ from AppKit import (
     NSBezelStyleRounded,
     NSButton,
     NSButtonTypeSwitch,
+    NSComboBox,
+    NSSecureTextField,
     NSColor,
     NSCursor,
     NSFont,
@@ -155,6 +157,7 @@ class Controller(NSObject):
         language = self.defaults.stringForKey_("language")
         self.language = language if language in LANGUAGES else system_language()
         self.speak = not self.defaults.boolForKey_("mute")
+        self.settings_window = None
         model = self.defaults.stringForKey_("model")
         self.model = model if model in [m for m, _ in library.MODELS] else None
         set_language(self.language)
@@ -206,13 +209,9 @@ class Controller(NSObject):
         self.language_popup.selectItemAtIndex_(LANGUAGES.index(self.language))
         self.language_popup.setTarget_(self)
         self.language_popup.setAction_("changeLanguage:")
-        self.model_popup = NSPopUpButton.alloc().initWithFrame_pullsDown_(NSMakeRect(0, 0, 170, 26), False)
-        for alias, name in library.MODELS:
-            self.model_popup.addItemWithTitle_(name or t("ui_model_default"))
-        self.model_popup.selectItemAtIndex_([m for m, _ in library.MODELS].index(self.model))
-        self.model_popup.setTarget_(self)
-        self.model_popup.setAction_("changeModel:")
-        self.model_popup.setToolTip_(t("ui_model"))
+        self.gear = NSButton.buttonWithImage_target_action_(symbol("gearshape", 15, NSFontWeightMedium), self, "showSettings:")
+        self.gear.setBezelStyle_(NSBezelStyleRounded)
+        self.gear.setToolTip_(t("ui_settings_title"))
         self.voice = NSButton.checkboxWithTitle_target_action_(t("ui_voice"), self, "changeVoice:")
         self.voice.setButtonType_(NSButtonTypeSwitch)
         self.voice.setState_(1 if self.speak else 0)
@@ -266,7 +265,7 @@ class Controller(NSObject):
         self.status_text.cell().setTruncatesLastVisibleLine_(True)
         self.stop_button = button(t("ui_stop"), self, "stop:")
 
-        for view in (self.logo, self.name, self.tagline, self.model_popup, self.language_popup, self.voice, *self.cards, self.section,
+        for view in (self.logo, self.name, self.tagline, self.gear, self.language_popup, self.voice, *self.cards, self.section,
                      self.scroll, self.empty, self.play_button, self.share_button, self.show_button,
                      self.delete_button, self.dot, self.status_text, self.stop_button):
             root.addSubview_(view)
@@ -281,7 +280,7 @@ class Controller(NSObject):
         self.name.setFrame_(NSMakeRect(PAD + 74, PAD, w - PAD * 2 - 74 - 320, 32))
         self.tagline.setFrame_(NSMakeRect(PAD + 75, PAD + 34, w - PAD * 2 - 330, 20))
         self.language_popup.setFrame_(NSMakeRect(w - PAD - 130, PAD, 130, 26))
-        self.model_popup.setFrame_(NSMakeRect(w - PAD - 130 - 10 - 170, PAD, 170, 26))
+        self.gear.setFrame_(NSMakeRect(w - PAD - 130 - 8 - 40, PAD - 1, 40, 28))
         self.voice.sizeToFit()
         vw = self.voice.frame().size.width
         self.voice.setFrame_(NSMakeRect(w - PAD - vw, PAD + 34, vw, 20))
@@ -335,6 +334,7 @@ class Controller(NSObject):
         bar.addItem_(edit_item)
         app_menu = NSMenu.alloc().init()
         app_menu.addItemWithTitle_action_keyEquivalent_(t("ui_open"), "showWindow:", "o").setTarget_(self)
+        app_menu.addItemWithTitle_action_keyEquivalent_(t("ui_settings"), "showSettings:", ",").setTarget_(self)
         app_menu.addItem_(NSMenuItem.separatorItem())
         app_menu.addItemWithTitle_action_keyEquivalent_(t("ui_quit"), "terminate:", "q")
         app_item.setSubmenu_(app_menu)
@@ -466,8 +466,9 @@ class Controller(NSObject):
             self.alert(t("ui_busy"))
             return
         cmd = library.engine_command(mode, tutorial=tutorial, language=self.language, author=NSFullUserName() or "",
-                                     mute=not self.speak, model=self.model)
-        self.engine.start(mode, cmd)
+                                     mute=not self.speak, model=self.model, tts=self.setting("tts"),
+                                     voice=self.setting("voice"), stt=self.setting("stt"), mic=self.setting("mic"))
+        self.engine.start(mode, cmd, library.engine_env())
         self.set_status(library.Status("…", "live"))
         NSApp.hide_(None)  # back to the software the person is learning
 
@@ -575,17 +576,160 @@ class Controller(NSObject):
         self.build_window()
         self.reload(None)
 
-    def changeModel_(self, sender):
-        alias, name = library.MODELS[sender.indexOfSelectedItem()]
-        self.model = alias
-        if alias:
-            self.defaults.setObject_forKey_(alias, "model")
+    # ---- settings window ----
+
+    @objc.python_method
+    def setting(self, key: str) -> str | None:
+        value = self.defaults.stringForKey_(key)
+        return str(value) if value else None
+
+    @objc.python_method
+    def save(self, key: str, value: str | None) -> None:
+        if value:
+            self.defaults.setObject_forKey_(value, key)
         else:
-            self.defaults.removeObjectForKey_("model")
-        name = name or t("ui_model_default")
-        busy = self.engine.running
-        self.set_status(library.Status(t("ui_model_next" if busy else "ui_model_set", model=name),
-                                       "live" if busy else "info"))
+            self.defaults.removeObjectForKey_(key)
+        if self.engine.running:
+            self.set_status(library.Status(t("ui_next_start"), "live"))
+
+    @objc.python_method
+    def popup(self, items: list[tuple[str | None, str, bool]], selected: str | None, action: str) -> NSPopUpButton:
+        """items: (value, title, enabled)."""
+        button = NSPopUpButton.alloc().initWithFrame_pullsDown_(NSMakeRect(0, 0, 300, 26), False)
+        button.setAutoenablesItems_(False)
+        for value, title, enabled in items:
+            button.addItemWithTitle_(title)
+            button.lastItem().setEnabled_(enabled)
+            button.lastItem().setRepresentedObject_(value or "")
+        values = [v or None for v, _, _ in items]
+        button.selectItemAtIndex_(values.index(selected) if selected in values else 0)
+        button.setTarget_(self)
+        button.setAction_(action)
+        return button
+
+    @objc.python_method
+    def option_items(self, options, none_title: str = "") -> list:
+        items = []
+        for value, name, module, key in options:
+            where = t("ui_online") if key else t("ui_local")
+            title = name or none_title
+            if value != "none":
+                title = f"{title} · {where}"
+            ok = library.installed(module)
+            items.append((value, title if ok else f"{title} ({t('ui_not_installed')})", ok))
+        return items
+
+    def showSettings_(self, sender):
+        if self.settings_window is None:
+            self.settings_window = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
+                NSMakeRect(0, 0, 540, 470), NSWindowStyleMaskTitled | NSWindowStyleMaskClosable, NSBackingStoreBuffered, False)
+            self.settings_window.setReleasedWhenClosed_(False)
+            self.settings_window.center()
+        self.settings_window.setTitle_(t("ui_settings_title"))
+        self.build_settings()
+        self.settings_window.makeKeyAndOrderFront_(None)
+        NSApp.activateIgnoringOtherApps_(True)
+
+    @objc.python_method
+    def build_settings(self) -> None:
+        root = Flipped.alloc().initWithFrame_(NSMakeRect(0, 0, 540, 470))
+        self.settings_window.setContentView_(root)
+        tts = self.setting("tts") or library.TTS_OPTIONS[0][0]
+        stt = self.setting("stt") or library.STT_OPTIONS[0][0]
+        rows = []
+
+        def row(title: str, control, height: int = 26) -> None:
+            rows.append((title, control, height))
+
+        def section(title: str) -> None:
+            rows.append((title, None, 0))
+
+        section("Claude")
+        self.model_popup = self.popup([(m, n or t("ui_model_default"), True) for m, n in library.MODELS], self.model,
+                                      "changeModel:")
+        row(t("ui_model"), self.model_popup)
+
+        section(t("ui_voice_engine"))
+        self.tts_popup = self.popup(self.option_items(library.TTS_OPTIONS), tts, "changeTTS:")
+        row(t("ui_engine"), self.tts_popup)
+        self.voice_box = NSComboBox.alloc().initWithFrame_(NSMakeRect(0, 0, 300, 26))
+        names = library.QWEN_VOICES if tts == "qwen" else library.say_voices(self.language) if tts == "say" else []
+        self.voice_box.addItemsWithObjectValues_(names)
+        self.voice_box.setPlaceholderString_(t("ui_voice_default"))
+        self.voice_box.setStringValue_(self.setting("voice") or "")
+        self.voice_box.setTarget_(self)
+        self.voice_box.setAction_("changeVoiceName:")
+        row(t("ui_voice_name"), self.voice_box)
+        if tts == "elevenlabs":
+            row(t("ui_api_key"), self.key_field("ELEVENLABS_API_KEY"))
+
+        section(t("ui_stt"))
+        self.stt_popup = self.popup(self.option_items(library.STT_OPTIONS, t("ui_stt_none")), stt, "changeSTT:")
+        row(t("ui_engine"), self.stt_popup)
+        if stt == "voxtral":
+            row(t("ui_api_key"), self.key_field("MISTRAL_API_KEY"))
+        mics = [(None, t("ui_mic_default"), True)] + [(m, m, True) for m in library.microphones()]
+        self.mic_popup = self.popup(mics, self.setting("mic"), "changeMic:")
+        row(t("ui_mic"), self.mic_popup)
+
+        y = 24
+        for title, control, height in rows:
+            if control is None:
+                label = text_label(title, 13, NSFontWeightBold)
+                label.setFrame_(NSMakeRect(24, y + (8 if y > 24 else 0), 300, 18))
+                root.addSubview_(label)
+                y += 34 if y > 24 else 26
+                continue
+            label = text_label(title, 13, NSFontWeightMedium, NSColor.secondaryLabelColor())
+            label.setAlignment_(2)  # right
+            label.setFrame_(NSMakeRect(24, y + 4, 170, 18))
+            control.setFrame_(NSMakeRect(206, y, 300, height))
+            root.addSubview_(label)
+            root.addSubview_(control)
+            y += height + 12
+        hint = text_label(t("ui_settings_hint"), 12, NSFontWeightMedium, NSColor.secondaryLabelColor(), wrap=True)
+        hint.setFrame_(NSMakeRect(24, y + 14, 492, 34))
+        root.addSubview_(hint)
+        frame = self.settings_window.frame()
+        height = y + 70 + (frame.size.height - self.settings_window.contentView().frame().size.height)
+        self.settings_window.setFrame_display_(NSMakeRect(frame.origin.x, frame.origin.y + frame.size.height - height,
+                                                         540, height), True)
+        root.setFrame_(NSMakeRect(0, 0, 540, y + 70))
+
+    @objc.python_method
+    def key_field(self, name: str) -> NSSecureTextField:
+        field = NSSecureTextField.alloc().initWithFrame_(NSMakeRect(0, 0, 300, 24))
+        field.setStringValue_(library.get_key(name))
+        field.setPlaceholderString_(name)
+        field.cell().setSendsActionOnEndEditing_(True)
+        field.setIdentifier_(name)
+        field.setTarget_(self)
+        field.setAction_("changeKey:")
+        return field
+
+    def changeModel_(self, sender):
+        self.model = sender.selectedItem().representedObject() or None
+        self.save("model", self.model)
+
+    def changeTTS_(self, sender):
+        value = sender.selectedItem().representedObject() or None
+        if value != (self.setting("tts") or library.TTS_OPTIONS[0][0]):
+            self.save("voice", None)  # a voice name belongs to its engine
+        self.save("tts", value)
+        self.build_settings()
+
+    def changeVoiceName_(self, sender):
+        self.save("voice", sender.stringValue().strip() or None)
+
+    def changeSTT_(self, sender):
+        self.save("stt", sender.selectedItem().representedObject() or None)
+        self.build_settings()
+
+    def changeMic_(self, sender):
+        self.save("mic", sender.selectedItem().representedObject() or None)
+
+    def changeKey_(self, sender):
+        library.set_key(str(sender.identifier()), sender.stringValue().strip())
 
     def changeVoice_(self, sender):
         self.speak = bool(sender.state())

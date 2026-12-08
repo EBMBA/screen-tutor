@@ -104,3 +104,17 @@ def test_claude_is_told_about_the_team_tutorials(tmp_path):
     brain = ClaudeSessionBrain(manuals=tmp_path, library=tmp_path)
     cmd = brain._command()
     assert cmd[cmd.index("--add-dir") + 1] == str(tmp_path)
+
+
+def test_settings_reach_the_engine():
+    cmd = library.engine_command("help", tts="say", voice="Thomas", stt="voxtral", mic="MacBook Pro Microphone")
+    for flag, value in (("--tts", "say"), ("--voice", "Thomas"), ("--stt", "voxtral"), ("--mic", "MacBook Pro Microphone")):
+        assert cmd[cmd.index(flag) + 1] == value
+    assert "--tts" not in library.engine_command("help")  # defaults stay the engine's own
+    listing = ("Albert              en_US    # Hello! My name is Albert.\n"
+               "Thomas (Enhanced)   fr_FR    # Bonjour, je m’appelle Thomas.\n"
+               "Amélie              fr_CA    # Bonjour! Je m’appelle Amélie.\n"
+               "Thomas (Français (France)) fr_FR    # Bonjour, je m’appelle Thomas.\n")
+    assert library.say_voices("fr", listing) == ["Thomas (Enhanced)", "Amélie", "Thomas (Français (France))"]
+    assert library.say_voices("en", listing) == ["Albert"]
+    assert library.installed(None) and library.installed("json") and not library.installed("no_such_module_xyz")
