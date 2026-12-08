@@ -155,6 +155,8 @@ class Controller(NSObject):
         language = self.defaults.stringForKey_("language")
         self.language = language if language in LANGUAGES else system_language()
         self.speak = not self.defaults.boolForKey_("mute")
+        model = self.defaults.stringForKey_("model")
+        self.model = model if model in [m for m, _ in library.MODELS] else None
         set_language(self.language)
         library.ensure_library()
         self.entries: list = []
@@ -204,6 +206,13 @@ class Controller(NSObject):
         self.language_popup.selectItemAtIndex_(LANGUAGES.index(self.language))
         self.language_popup.setTarget_(self)
         self.language_popup.setAction_("changeLanguage:")
+        self.model_popup = NSPopUpButton.alloc().initWithFrame_pullsDown_(NSMakeRect(0, 0, 170, 26), False)
+        for alias, name in library.MODELS:
+            self.model_popup.addItemWithTitle_(name or t("ui_model_default"))
+        self.model_popup.selectItemAtIndex_([m for m, _ in library.MODELS].index(self.model))
+        self.model_popup.setTarget_(self)
+        self.model_popup.setAction_("changeModel:")
+        self.model_popup.setToolTip_(t("ui_model"))
         self.voice = NSButton.checkboxWithTitle_target_action_(t("ui_voice"), self, "changeVoice:")
         self.voice.setButtonType_(NSButtonTypeSwitch)
         self.voice.setState_(1 if self.speak else 0)
@@ -257,7 +266,7 @@ class Controller(NSObject):
         self.status_text.cell().setTruncatesLastVisibleLine_(True)
         self.stop_button = button(t("ui_stop"), self, "stop:")
 
-        for view in (self.logo, self.name, self.tagline, self.language_popup, self.voice, *self.cards, self.section,
+        for view in (self.logo, self.name, self.tagline, self.model_popup, self.language_popup, self.voice, *self.cards, self.section,
                      self.scroll, self.empty, self.play_button, self.share_button, self.show_button,
                      self.delete_button, self.dot, self.status_text, self.stop_button):
             root.addSubview_(view)
@@ -269,9 +278,10 @@ class Controller(NSObject):
         size = self.window.contentView().bounds().size
         w, h = size.width, size.height
         self.logo.setFrame_(NSMakeRect(PAD, PAD - 4, 60, 60))
-        self.name.setFrame_(NSMakeRect(PAD + 74, PAD, 320, 32))
+        self.name.setFrame_(NSMakeRect(PAD + 74, PAD, w - PAD * 2 - 74 - 320, 32))
         self.tagline.setFrame_(NSMakeRect(PAD + 75, PAD + 34, w - PAD * 2 - 330, 20))
         self.language_popup.setFrame_(NSMakeRect(w - PAD - 130, PAD, 130, 26))
+        self.model_popup.setFrame_(NSMakeRect(w - PAD - 130 - 10 - 170, PAD, 170, 26))
         self.voice.sizeToFit()
         vw = self.voice.frame().size.width
         self.voice.setFrame_(NSMakeRect(w - PAD - vw, PAD + 34, vw, 20))
@@ -456,7 +466,7 @@ class Controller(NSObject):
             self.alert(t("ui_busy"))
             return
         cmd = library.engine_command(mode, tutorial=tutorial, language=self.language, author=NSFullUserName() or "",
-                                     mute=not self.speak)
+                                     mute=not self.speak, model=self.model)
         self.engine.start(mode, cmd)
         self.set_status(library.Status("…", "live"))
         NSApp.hide_(None)  # back to the software the person is learning
@@ -564,6 +574,18 @@ class Controller(NSObject):
             self.status = library.Status(t("ui_ready"))
         self.build_window()
         self.reload(None)
+
+    def changeModel_(self, sender):
+        alias, name = library.MODELS[sender.indexOfSelectedItem()]
+        self.model = alias
+        if alias:
+            self.defaults.setObject_forKey_(alias, "model")
+        else:
+            self.defaults.removeObjectForKey_("model")
+        name = name or t("ui_model_default")
+        busy = self.engine.running
+        self.set_status(library.Status(t("ui_model_next" if busy else "ui_model_set", model=name),
+                                       "live" if busy else "info"))
 
     def changeVoice_(self, sender):
         self.speak = bool(sender.state())

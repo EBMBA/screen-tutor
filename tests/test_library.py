@@ -59,6 +59,10 @@ def test_engine_commands():
     assert record[record.index("--record") + 1] == str(library.TUTORIALS)
     assert record[record.index("--skills") + 1] == str(library.SKILLS)
     assert "--tutorial" not in library.engine_command("help")
+    assert "--model" not in library.engine_command("help")  # Claude Code's own default
+    helped = library.engine_command("help", model="fable")
+    assert helped[helped.index("--model") + 1] == "fable"
+    assert [m for m, _ in library.MODELS][0] is None
     with pytest.raises(ValueError):
         library.engine_command("click-for-me")
 

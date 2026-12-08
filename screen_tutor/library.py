@@ -103,8 +103,12 @@ def import_tutorial(source: str, folder: Path = TUTORIALS) -> Path:
     return out
 
 
+# Claude models offered in the window: (alias given to `claude --model`, name shown); None keeps Claude Code's default
+MODELS = [(None, ""), ("fable", "Fable"), ("opus", "Opus"), ("sonnet", "Sonnet"), ("haiku", "Haiku")]
+
+
 def engine_command(mode: str, *, tutorial: Path | None = None, language: str = "fr", author: str = "",
-                   mute: bool = False, extra: list[str] | None = None) -> list[str]:
+                   mute: bool = False, model: str | None = None, extra: list[str] | None = None) -> list[str]:
     """The child process for a mode: help (free questions), play (a tutorial) or record."""
     cmd = [sys.executable, "-u", "-m", "screen_tutor", "--language", language]
     if mode == "play":
@@ -117,6 +121,8 @@ def engine_command(mode: str, *, tutorial: Path | None = None, language: str = "
         raise ValueError(f"unknown mode {mode}")
     if mute:
         cmd.append("--mute")
+    if model:
+        cmd += ["--model", model]
     return cmd + (extra or [])
 
 
