@@ -20,6 +20,7 @@ from .tutorial import MAX_BYTES, Tutorial, parse
 HOME = Path(os.environ.get("SCREEN_TUTOR_HOME", Path.home() / "Documents" / "Screen Tutor"))
 TUTORIALS = HOME / "Tutorials"
 SKILLS = HOME / "Skills"
+TEAM = HOME / "Team"  # Screen Tutor Cloud: this Mac's copy of the team library (kept in sync, do not edit)
 # installed: inside the package; from a checkout: the repository's tutorials folder
 EXAMPLES = next((p for p in (Path(__file__).parent / "examples", Path(__file__).parent.parent / "tutorials") if p.is_dir()),
                 Path(__file__).parent / "examples")
@@ -30,6 +31,11 @@ class Entry:
     path: Path
     tutorial: Tutorial | None
     error: str = ""
+    team: bool = False  # from the Screen Tutor Cloud library
+
+    @property
+    def cloud_name(self) -> str:
+        return self.path.name
 
     @property
     def title(self) -> str:
@@ -71,6 +77,18 @@ def scan(folder: Path = TUTORIALS) -> list[Entry]:
     """The library, newest first; a broken file is listed with its error rather than hidden."""
     paths = sorted(folder.glob("*.tutor.md"), key=lambda p: p.stat().st_mtime, reverse=True)
     return [scan_one(path) for path in paths]
+
+
+def scan_team(folder: Path = TEAM) -> list[Entry]:
+    """The team tutorials synced from the cloud. Only playable ones are listed: the other documents
+    (guides, notes) still help the cloud answer questions."""
+    if not folder.is_dir():
+        return []
+    paths = sorted(folder.glob("*.md"), key=lambda p: p.stat().st_mtime, reverse=True)
+    entries = [scan_one(path) for path in paths if not path.name.startswith(".")]
+    for e in entries:
+        e.team = True
+    return [e for e in entries if e.tutorial]
 
 
 def free_path(folder: Path, name: str) -> Path:
@@ -185,13 +203,15 @@ def engine_command(mode: str, *, tutorial: Path | None = None, language: str = "
         cmd += ["--tutorial", str(tutorial)]
     elif mode == "record":
         cmd += ["--record", str(TUTORIALS), "--skills", str(SKILLS)]
+        if brain == "cloud":  # written by the service, published to the team library
+            cmd += ["--team", str(TEAM)]
         if author:
             cmd += ["--author", author]
     elif mode != "help":
         raise ValueError(f"unknown mode {mode}")
     if mute:
         cmd.append("--mute")
-    if brain == "cloud" and mode != "record":  # recording still writes with the local Claude for now
+    if brain == "cloud":
         cmd += ["--brain", "cloud"]
     for flag, value in (("--model", model), ("--tts", tts), ("--voice", voice), ("--stt", stt), ("--mic", mic)):
         if value:

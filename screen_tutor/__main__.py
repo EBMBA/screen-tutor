@@ -66,9 +66,8 @@ def learn_icons(model: str | None) -> None:
 
 def cloud_client(language: str):
     """The Screen Tutor Cloud client, signed in with the device token (environment, else Keychain)."""
-    from .cloud import TOKEN_KEY, CloudClient
-    from .library import get_key
-    return CloudClient(token=os.environ.get(TOKEN_KEY) or get_key(TOKEN_KEY) or None, language=language)
+    from .cloud import signed_in_client
+    return signed_in_client(language)
 
 
 def cloud_login(language: str) -> None:
@@ -113,6 +112,9 @@ def main() -> None:
     parser.add_argument("--author", help="author name written in recorded tutorials")
     parser.add_argument("--skills", metavar="DIR",
                         help="with --record: folder for the skill (default: next to the tutorial)")
+    parser.add_argument("--team", metavar="DIR",
+                        help="with --record --brain cloud: the Mac's copy of the team library, where the "
+                             "published tutorial is written")
     parser.add_argument("--library", metavar="DIR",
                         help="the team's tutorials Claude may draw on (default: ~/Documents/Screen Tutor/Tutorials)")
     parser.add_argument("--app", action="store_true", help="open the Mac window (library, play, record)")

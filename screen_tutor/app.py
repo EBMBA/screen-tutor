@@ -6,6 +6,7 @@ process, shows what it does in plain words, and lives in the menu bar while you 
     python -m screen_tutor.app        (or: screen-tutor --app)
 """
 
+import shutil
 import threading
 from pathlib import Path
 
@@ -183,6 +184,7 @@ class Controller(NSObject):
         model = self.defaults.stringForKey_("model")
         self.model = model if model in [m for m, _ in library.MODELS] else None
         self.cloud_login_code = None  # shown in Settings while the browser sign-in is pending
+        self.sync_lock = threading.Lock()
         set_language(self.language)
         library.ensure_library()
         self.entries: list = []
@@ -194,6 +196,7 @@ class Controller(NSObject):
         self.build_status_item()
         self.build_window()
         self.reload(None)
+        self.sync_team()
         return self
 
     # ---- window ----
@@ -400,6 +403,8 @@ class Controller(NSObject):
             value = str(entry.steps) if entry.tutorial else "–"
         elif key == "title" and entry.error:
             value = f"⚠︎ {entry.title}"
+        elif key == "author" and entry.team:
+            value = " · ".join(v for v in (entry.author, t("ui_team")) if v)
         else:
             value = getattr(entry, key)
         width = column.width()
@@ -437,8 +442,12 @@ class Controller(NSObject):
         self.menu_stop.setTitle_(t("ui_finish") if self.engine.mode == "record" else t("ui_stop"))
         self.empty.setHidden_(bool(self.entries))
 
+    @objc.python_method
+    def cloud_on(self) -> bool:
+        return self.setting("brain") == "cloud" and bool(library.get_key(cloud.TOKEN_KEY))
+
     def reload(self, select=None):
-        self.entries = library.scan()
+        self.entries = (library.scan_team() if self.cloud_on() else []) + library.scan()
         self.table.reloadData()
         rows = [i for i, e in enumerate(self.entries) if select is not None and e.path == Path(select)]
         if rows or self.entries:
@@ -480,6 +489,7 @@ class Controller(NSObject):
         if self.engine.mode == "record":
             self.reload(self.status.path)
             self.showWindow_(None)
+        self.sync_team()
 
     # ---- actions ----
 
@@ -573,12 +583,46 @@ class Controller(NSObject):
         alert = NSAlert.alloc().init()
         alert.setAlertStyle_(NSAlertStyleWarning)
         alert.setMessageText_(t("ui_delete_title", title=entry.title))
-        alert.setInformativeText_(t("ui_delete_text"))
+        alert.setInformativeText_(t("ui_team_delete_text") if entry.team else t("ui_delete_text"))
         alert.addButtonWithTitle_(t("ui_delete"))
         alert.addButtonWithTitle_(t("ui_cancel"))
-        if alert.runModal() == NSAlertFirstButtonReturn:
-            NSWorkspace.sharedWorkspace().recycleURLs_completionHandler_(
-                [NSURL.fileURLWithPath_(str(entry.path))], lambda urls, error: AppHelper.callAfter(self.reload, None))
+        if alert.runModal() != NSAlertFirstButtonReturn:
+            return
+        if entry.team:  # on the service: gone for the whole team (author or admin only)
+            threading.Thread(target=self.delete_team, args=(entry.cloud_name,), daemon=True).start()
+            return
+        NSWorkspace.sharedWorkspace().recycleURLs_completionHandler_(
+            [NSURL.fileURLWithPath_(str(entry.path))], lambda urls, error: AppHelper.callAfter(self.reload, None))
+
+    @objc.python_method
+    def delete_team(self, name: str) -> None:
+        try:
+            cloud.signed_in_client(self.language).delete_tutorial(name)
+        except cloud.CloudError as exc:
+            AppHelper.callAfter(self.set_status, library.Status(str(exc), "error"))
+            return
+        self.sync_team_now()
+
+    # ---- the team library (Screen Tutor Cloud) ----
+
+    @objc.python_method
+    def sync_team(self) -> None:
+        if self.cloud_on():
+            threading.Thread(target=self.sync_team_now, daemon=True).start()
+
+    @objc.python_method
+    def sync_team_now(self) -> None:
+        """Mirrors the team library into ~/Documents/Screen Tutor/Team, then refreshes the list."""
+        with self.sync_lock:
+            try:
+                cloud.sync_library(cloud.signed_in_client(self.language), library.TEAM)
+            except (cloud.CloudError, OSError) as exc:
+                AppHelper.callAfter(self.set_status, library.Status(t("ui_sync_failed", error=exc), "error"))
+        AppHelper.callAfter(self.reload_keeping_selection)
+
+    def reload_keeping_selection(self):
+        entry = self.selected()
+        self.reload(entry.path if entry else None)
 
     def stop_(self, sender):
         self.engine.stop()
@@ -751,6 +795,8 @@ class Controller(NSObject):
     def changeBrain_(self, sender):
         self.save("brain", sender.selectedItem().representedObject() or None)
         self.build_settings()
+        self.reload(None)
+        self.sync_team()
 
     def cloudAccount_(self, sender):
         if library.get_key(cloud.TOKEN_KEY):
@@ -759,7 +805,9 @@ class Controller(NSObject):
                              daemon=True).start()
             library.set_key(cloud.TOKEN_KEY, "")
             self.save("cloud_org", None)
+            shutil.rmtree(library.TEAM, ignore_errors=True)  # the team's tutorials stay with the team
             self.build_settings()
+            self.reload(None)
             return
         threading.Thread(target=self.cloud_sign_in, daemon=True).start()
 
@@ -776,6 +824,7 @@ class Controller(NSObject):
             got = client.wait_for_login(flow)  # gives up when the code expires (10 min)
             library.set_key(cloud.TOKEN_KEY, got["token"])
             AppHelper.callAfter(self.save, "cloud_org", got.get("org_name") or got.get("org_id"))
+            self.sync_team_now()
         except cloud.CloudError as exc:
             if exc.code != "cancelled":
                 AppHelper.callAfter(self.set_status, library.Status(t("ui_cloud_failed", error=exc), "error"))

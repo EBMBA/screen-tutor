@@ -131,7 +131,9 @@ def test_missing_token_and_network_errors():
 
 def test_engine_command_and_keychain_name():
     assert engine_command("help", brain="cloud")[-2:] == ["--brain", "cloud"]
-    assert "--brain" not in engine_command("record", brain="cloud")
+    record = engine_command("record", brain="cloud")
+    assert record[record.index("--brain") + 1] == "cloud" and "--team" in record
+    assert "--team" not in engine_command("record")
     assert "--brain" not in engine_command("help")
     from screen_tutor.library import API_KEYS
     assert cloud.TOKEN_KEY in API_KEYS

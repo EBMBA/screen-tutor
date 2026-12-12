@@ -12,8 +12,10 @@ import base64
 import json
 import os
 import platform
+import re
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -57,6 +59,7 @@ MESSAGES = {
         "too_many_questions": "Trop de questions d'affilée : réessayez dans une minute.",
         "busy": "Le service est très sollicité : réessayez dans un instant.",
         "network": "Screen Tutor Cloud ne répond pas. Vérifiez la connexion internet.",
+        "owner_or_admin_only": "Seul l'auteur du tuto ou un administrateur peut le modifier ou le supprimer.",
     },
     "en": {
         "device_revoked": "This Mac is no longer signed in to Screen Tutor Cloud. Sign in again in Settings.",
@@ -69,6 +72,7 @@ MESSAGES = {
         "too_many_questions": "Too many questions in a row: try again in a minute.",
         "busy": "The service is busy: try again in a moment.",
         "network": "Screen Tutor Cloud is not answering. Check the internet connection.",
+        "owner_or_admin_only": "Only the tutorial's author or an administrator can change or delete it.",
     },
 }
 
@@ -96,10 +100,13 @@ class CloudClient:
         self.language = language
         self.timeout = timeout
 
-    def _open(self, method: str, path: str, body: dict | None = None, auth: bool = True, timeout: float = 15):
+    def _open(self, method: str, path: str, body: dict | bytes | None = None, auth: bool = True, timeout: float = 15):
         headers = {"User-Agent": USER_AGENT, "Accept": "application/json, text/event-stream"}
         data = None
-        if body is not None:
+        if isinstance(body, bytes):
+            data = body
+            headers["Content-Type"] = "text/markdown; charset=utf-8"
+        elif body is not None:
             data = json.dumps(body).encode()
             headers["Content-Type"] = "application/json"
         if auth:
@@ -162,6 +169,45 @@ class CloudClient:
         except CloudError:
             pass
 
+    # The team library ------------------------------------------------------------------------------
+
+    @staticmethod
+    def _tutorial_path(name: str) -> str:
+        return "/v1/library/" + urllib.parse.quote(name, safe="")
+
+    def library(self) -> list[dict]:
+        """The tutorials this person may read: name, title, etag, owner_id, visibility…"""
+        return self._json("GET", "/v1/library")
+
+    def read_tutorial(self, name: str) -> str:
+        with self._open("GET", self._tutorial_path(name), timeout=30) as resp:
+            return resp.read().decode("utf-8")
+
+    def put_tutorial(self, name: str, text: str) -> None:
+        with self._open("PUT", self._tutorial_path(name), text.encode("utf-8"), timeout=30):
+            pass
+
+    def delete_tutorial(self, name: str) -> None:
+        with self._open("DELETE", self._tutorial_path(name)):
+            pass
+
+    def publish(self, text: str, stem: str, attempts: int = 20) -> str:
+        """Adds a new tutorial to the team library under a free name (stem, stem-2…); returns the name."""
+        taken = {t["name"] for t in self.library()}
+        n = 1
+        for _ in range(attempts):
+            name = f"{stem}.tutor.md" if n == 1 else f"{stem}-{n}.tutor.md"
+            n += 1
+            if name in taken:
+                continue
+            try:
+                self.put_tutorial(name, text)
+                return name
+            except CloudError as exc:
+                if exc.code != "owner_or_admin_only":  # someone else's tutorial we cannot see
+                    raise
+        raise CloudError("no_free_name", 409, self.language)
+
     def ask(self, messages: list[dict], model: str | None = None) -> Iterator[str]:
         """Streams the answer's text. Raises CloudError on a refusal or a broken stream."""
         body = {"messages": messages, **({"model": model} if model else {})}
@@ -178,6 +224,77 @@ class CloudClient:
                 elif event.get("type") == "done":
                     return
         raise CloudError("network", 0, self.language)
+
+
+def signed_in_client(language: str, timeout: float = 180) -> CloudClient:
+    """The client with this Mac's device token (environment first, else the Keychain)."""
+    from .library import get_key
+    return CloudClient(token=os.environ.get(TOKEN_KEY) or get_key(TOKEN_KEY) or None, language=language,
+                       timeout=timeout)
+
+
+def openai_content(content: list) -> list:
+    """Message parts as written for Claude (image blocks) → the OpenAI shape the service takes."""
+    out = []
+    for part in content:
+        if part.get("type") == "image" and part.get("source", {}).get("type") == "base64":
+            src = part["source"]
+            out.append({"type": "image_url", "image_url": {"url": f"data:{src['media_type']};base64,{src['data']}"}})
+        else:
+            out.append(part)
+    return out
+
+
+# ---- the team library mirrored on this Mac ----
+
+MANIFEST = ".sync.json"  # name → etag of what was downloaded, so only changes are fetched again
+_SAFE_NAME = re.compile(r"[\w][\w .\-]{0,120}\.md")
+
+
+def local_name(name: str) -> str | None:
+    """The file name used on the Mac, or None for a name that could leave the folder."""
+    if not _SAFE_NAME.fullmatch(name) or ".." in name or Path(name).name != name:
+        return None
+    return name
+
+
+def sync_library(client: CloudClient, folder: Path) -> dict:
+    """Mirrors the team tutorials this person may read into folder; returns counts.
+
+    Downloads what is new or changed (by etag), removes what the service no longer lists. Files
+    that are not in the manifest and not on the service are left alone.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    manifest_path = folder / MANIFEST
+    try:
+        known = json.loads(manifest_path.read_text())
+    except (OSError, ValueError):
+        known = {}
+    remote = {}
+    for t in client.library():
+        if (name := local_name(t.get("name", ""))) is not None:
+            remote[name] = t.get("etag") or ""
+    counts = {"added": 0, "updated": 0, "removed": 0}
+    manifest = {}
+    for name, etag in remote.items():
+        path = folder / name
+        if path.exists() and known.get(name) == etag and etag:
+            manifest[name] = etag
+            continue
+        text = client.read_tutorial(name)
+        tmp = path.with_name(f".{name}.part")
+        tmp.write_text(text, encoding="utf-8")
+        tmp.replace(path)
+        counts["updated" if name in known else "added"] += 1
+        manifest[name] = etag
+    for name in known.keys() - remote.keys():
+        if local_name(name) is not None:
+            (folder / name).unlink(missing_ok=True)
+            counts["removed"] += 1
+    tmp = manifest_path.with_name(MANIFEST + ".part")
+    tmp.write_text(json.dumps(manifest, indent=1, sort_keys=True))
+    tmp.replace(manifest_path)
+    return counts
 
 
 def _image_part(path) -> dict:

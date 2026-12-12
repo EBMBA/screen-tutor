@@ -93,8 +93,14 @@ tutorials and sharing rules live on the service, and usage follows the organisat
 - From the terminal: `screen-tutor --login`, then `screen-tutor --brain cloud`.
 - `SCREEN_TUTOR_CLOUD_URL` points to another instance (default `https://screen-tutor-api.emetral.fr`).
 
-Speech recognition and voice stay on the Mac in both modes. Recording a tutorial still writes it
-with the local Claude for now.
+- **Team library**: the tutorials shared with you are kept in sync in `~/Documents/Screen Tutor/Team`
+  (at launch, after signing in and after each recording; only what changed is downloaded) and listed in
+  the window, marked *Team*, next to your own. Deleting one there deletes it on the service, for
+  everyone (its author or an administrator only). Signing out removes that copy from the Mac.
+- **Recording**: the service writes the tutorial (and the skill) from your recording, then publishes it
+  to the team library; if publishing fails it stays in your own `Tutorials` folder.
+
+Speech recognition and voice stay on the Mac in both modes.
 
 ## Latency
 

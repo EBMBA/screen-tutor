@@ -338,6 +338,34 @@ def write_documents(rec: Recording, model: str | None, language: str, author: st
     return tutorial, skill_text
 
 
+SKILL_MARK = "===SKILL==="
+
+
+def write_documents_cloud(rec: Recording, client, model: str | None, language: str, author: str,
+                          skill: bool = True) -> tuple[str, str | None]:
+    """Same documents, written by Screen Tutor Cloud in a single request.
+
+    The service starts a fresh Claude per request and keeps only the last message's images, so the
+    tutorial and the skill are asked for together, separated by a marker line.
+    """
+    from .cloud import openai_content
+
+    lang = LANGUAGE_NAMES.get(language, language)
+    content = build_message(rec, author, language)
+    if skill:
+        verify = "Vérifie :" if language == "fr" else "Check:"
+        content[-1] = {"type": "text", "text": (
+            "Écris maintenant le fichier .tutor.md. Puis, sur une ligne seule, écris exactement "
+            f"{SKILL_MARK} et, à la suite, le fichier SKILL.md décrit ci-dessous. Rien d'autre autour des deux "
+            "fichiers.\n\n" + SKILL_REQUEST.replace("{language}", lang).replace("{verify}", verify))}
+    messages = [{"role": "system", "content": WRITER_PROMPT.replace("{language}", lang)},
+                {"role": "user", "content": openai_content(content)}]
+    reply = "".join(client.ask(messages, model))
+    tutorial_part, _, skill_part = reply.partition(SKILL_MARK)
+    skill_text = normalize_skill(clean_reply(skill_part)) if skill and skill_part.strip() else None
+    return clean_reply(tutorial_part), skill_text
+
+
 def skill_name(text: str) -> str:
     m = re.search(r"^name:\s*(.+)$", text, re.MULTILINE)
     return slug(m.group(1).strip().strip("\"'")) if m else ""
@@ -501,7 +529,14 @@ def record_main(args) -> None:
             author = args.author or "Your Name"
             print(f"[record] {steps} actions, {sum(a.kind == 'note' for a in rec.actions)} comments; "
                   f"Claude is writing the tutorial (about a minute)…", flush=True)
-            text, skill = write_documents(rec, args.model, args.language, author, skill=not args.no_skill)
+            client = None
+            if getattr(args, "brain", "claude") == "cloud":
+                from .cloud import signed_in_client
+                client = signed_in_client(args.language, timeout=600)
+                text, skill = write_documents_cloud(rec, client, args.model, args.language, author,
+                                                    skill=not args.no_skill)
+            else:
+                text, skill = write_documents(rec, args.model, args.language, author, skill=not args.no_skill)
             try:
                 tut = parse(text)
                 title, count = tut.title, len(tut.steps)
@@ -509,7 +544,19 @@ def record_main(args) -> None:
                 print(f"[record] warning: the tutorial does not parse ({exc}); saved as is.")
                 title, count = "tutorial", 0
             out = Path(args.record) if args.record else Path.cwd()
-            if out.is_dir():
+            published = None
+            if client is not None:
+                from .cloud import CloudError
+                try:
+                    published = client.publish(text, slug(title))
+                    print(f"[record] published to the team library as {published}", flush=True)
+                except CloudError as exc:
+                    print(f"[record] warning: not published to the team library ({exc}); kept on this Mac.",
+                          flush=True)
+            if published and getattr(args, "team", None):
+                Path(args.team).mkdir(parents=True, exist_ok=True)
+                out = Path(args.team) / published
+            elif out.is_dir():
                 from .library import free_path
                 out = free_path(out, slug(title))
             out.write_text(text)
