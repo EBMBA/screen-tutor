@@ -176,6 +176,11 @@ def main() -> None:
             sys.exit(1)
         tut = course["tutorial"]
         brain.context = lambda: tutorial_context(tut, course["step"])
+        if args.brain == "cloud":  # a team tutorial: its plays count in the admins' insights
+            from .library import TEAM
+            path = Path(args.tutorial).expanduser()
+            if path.exists() and path.resolve().parent == TEAM.resolve():
+                course["team_name"] = path.name
         print(f"[tutorial] \u201c{tut.title}\u201d" + (f" by {tut.author}" if tut.author else "")
               + f", {len(tut.steps)} steps")
     # Second session, no conversation: the zoomed look that places the circle precisely.
@@ -361,6 +366,7 @@ def main() -> None:
             lesson["active"] = answer.status == "suite" and lesson["steps"] < max_steps
             if tut and answer.status == "fin":
                 print(f"[tutorial] \u201c{tut.title}\u201d finished")
+                report_tutorial("tutorial_done")
             if lesson["active"] and tut and course["step"]:
                 progress = t("step_progress", n=course["step"], total=len(tut.steps))
                 present(f"{progress} · {reply['text'] or '…'}", reply["pointer"])
@@ -423,12 +429,22 @@ def main() -> None:
             speaker.stop()
         threading.Thread(target=worker, args=(None, step), daemon=True).start()
 
+    def report_tutorial(kind: str) -> None:
+        name = course.get("team_name")
+        if not name or course.get(kind):
+            return
+        course[kind] = True  # once per run
+        seconds = round(time.monotonic() - course["started_at"]) if kind == "tutorial_done" else None
+        threading.Thread(target=client.report, args=(kind, name, seconds), daemon=True).start()
+
     def on_press(question: str | None = None) -> None:
         if not busy.acquire(blocking=False):
             return
         if course["tutorial"] and not course["started"]:
             # The first press starts the tutorial: no question to record.
             course["started"] = True
+            course["started_at"] = time.monotonic()
+            report_tutorial("tutorial_start")
             lesson["gen"] += 1
             overlay.hide()
             threading.Thread(target=worker, args=(TUTORIAL_START,), daemon=True).start()

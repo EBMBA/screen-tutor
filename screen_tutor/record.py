@@ -360,7 +360,7 @@ def write_documents_cloud(rec: Recording, client, model: str | None, language: s
             "fichiers.\n\n" + SKILL_REQUEST.replace("{language}", lang).replace("{verify}", verify))}
     messages = [{"role": "system", "content": WRITER_PROMPT.replace("{language}", lang)},
                 {"role": "user", "content": openai_content(content)}]
-    reply = "".join(client.ask(messages, model))
+    reply = "".join(client.ask(messages, model, "write"))
     tutorial_part, _, skill_part = reply.partition(SKILL_MARK)
     skill_text = normalize_skill(clean_reply(skill_part)) if skill and skill_part.strip() else None
     return clean_reply(tutorial_part), skill_text

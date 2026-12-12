@@ -45,6 +45,10 @@ class Fake(BaseHTTPRequestHandler):
             if Fake.polls < 2:
                 return self._json(428, {"detail": "authorization_pending"})
             return self._json(200, {"token": "stdev_ok", "org_id": "org_a", "org_name": "Acme"})
+        if self.path == "/v1/activity":
+            self.send_response(204)
+            self.end_headers()
+            return
         if Fake.status != 200:
             return self._json(Fake.status, {"detail": "user_quota_exceeded"})
         self.send_response(200)
@@ -100,6 +104,7 @@ def test_brain_streams_pointer_and_sentences_and_keeps_the_conversation(server, 
 
     path, body, auth = Fake.seen[0]
     assert path == "/v1/ask" and auth == "Bearer stdev_ok" and body["model"] == "haiku"
+    assert body["purpose"] == "question"
     assert body["messages"][0]["role"] == "system" and "dossier de travail" in body["messages"][0]["content"]
     image, question = body["messages"][1]["content"]
     assert image["image_url"]["url"].startswith("data:image/png;base64,")
@@ -110,6 +115,18 @@ def test_brain_streams_pointer_and_sentences_and_keeps_the_conversation(server, 
     assert [m["role"] for m in messages] == ["system", "user", "assistant", "user"]
     assert isinstance(messages[1]["content"], str)  # earlier turns go back as text only
     assert messages[2]["content"].startswith("POINT 100 50")
+
+
+def test_zoomed_look_and_tutorial_reports(server, capture, tmp_path):
+    from screen_tutor.brain import _StreamParser
+    Fake.replies = [[text("POINT 10 10 ok"), DONE]]
+    grounder = CloudBrain(CloudClient(server, token="stdev_ok"), system_prompt="ground", remember=False)
+    grounder._send("zoom", capture.path, _StreamParser(lambda p: None, lambda s: None))  # what locate() sends
+    assert Fake.seen[0][1]["purpose"] == "locate"
+
+    CloudClient(server, token="stdev_ok").report("tutorial_done", "Factures.md", 240)
+    assert Fake.seen[1][:2] == ("/v1/activity", {"kind": "tutorial_done", "tutorial": "Factures.md", "seconds": 240})
+    CloudClient("http://127.0.0.1:9", token="t").report("tutorial_start", "x.md")  # offline: silently skipped
 
 
 def test_refusals_become_readable_errors(server, capture):

@@ -131,8 +131,8 @@ class FakeWriter:
     def __init__(self, reply):
         self.reply, self.messages = reply, None
 
-    def ask(self, messages, model=None):
-        self.messages = messages
+    def ask(self, messages, model=None, purpose="question"):
+        self.messages, self.purpose = messages, purpose
         yield from (self.reply[:20], self.reply[20:])
 
 
@@ -146,6 +146,7 @@ def test_cloud_writer_asks_once_and_splits_the_two_files(monkeypatch):
     tutorial, skill_text = record.write_documents_cloud(None, writer, "sonnet", "fr", "Claire")
     assert tutorial.startswith("---\ntitle: Saisir une facture") and record.SKILL_MARK not in tutorial
     assert "name: saisir-facture" in skill_text
+    assert writer.purpose == "write"
     system, user = writer.messages
     assert system["role"] == "system" and "tutoriel jouable" in system["content"]
     assert user["content"][1] == {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}}

@@ -208,9 +208,21 @@ class CloudClient:
                     raise
         raise CloudError("no_free_name", 409, self.language)
 
-    def ask(self, messages: list[dict], model: str | None = None) -> Iterator[str]:
-        """Streams the answer's text. Raises CloudError on a refusal or a broken stream."""
-        body = {"messages": messages, **({"model": model} if model else {})}
+    def report(self, kind: str, tutorial: str, seconds: int | None = None) -> None:
+        """A team tutorial started or finished on this Mac (for the admins' insights); best effort."""
+        body = {"kind": kind, "tutorial": tutorial, **({"seconds": seconds} if seconds is not None else {})}
+        try:
+            with self._open("POST", "/v1/activity", body):
+                pass
+        except CloudError:
+            pass
+
+    def ask(self, messages: list[dict], model: str | None = None, purpose: str = "question") -> Iterator[str]:
+        """Streams the answer's text. Raises CloudError on a refusal or a broken stream.
+
+        purpose: question (someone asks; counted in the insights), locate (the zoomed second look),
+        write (a recording turned into a tutorial)."""
+        body = {"messages": messages, "purpose": purpose, **({"model": model} if model else {})}
         with self._open("POST", "/v1/ask", body, timeout=self.timeout) as resp:
             for raw in resp:
                 line = raw.decode("utf-8", errors="replace").rstrip("\r\n")
@@ -338,7 +350,7 @@ class CloudBrain:
         messages = [{"role": "system", "content": self.system_prompt}, *self.history,
                     {"role": "user", "content": [_image_part(image), {"type": "text", "text": text}]}]
         reply = []
-        for chunk in self.client.ask(messages, self.model):
+        for chunk in self.client.ask(messages, self.model, "question" if self.remember else "locate"):
             reply.append(chunk)
             parser.feed(chunk)
         return parser.close(), "".join(reply)
