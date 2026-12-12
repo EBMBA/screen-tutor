@@ -148,12 +148,34 @@ class Card(Flipped):
         self.addCursorRect_cursor_(self.bounds(), NSCursor.pointingHandCursor())
 
 
+PREFS_DOMAIN = "io.github.ebmba.screen-tutor"
+PREF_KEYS = ("language", "mute", "model", "tts", "voice", "stt", "mic", "brain", "cloud_org")
+# Where earlier versions kept them: the Python interpreter's own domain (the bundled one, then the dev venv's).
+OLD_DOMAINS = ("python3.12", "org.python.python")
+
+
+def app_defaults(domain: str = PREFS_DOMAIN, old_domains: tuple[str, ...] = OLD_DOMAINS) -> NSUserDefaults:
+    """The app's settings under its own identifier, not the Python interpreter's (shared by any script).
+
+    The first time, the settings of earlier versions are copied over: each key from the first old domain
+    that has it.
+    """
+    defaults = NSUserDefaults.alloc().initWithSuiteName_(domain)
+    if not defaults.boolForKey_("migrated"):
+        olds = [NSUserDefaults.standardUserDefaults().persistentDomainForName_(d) or {} for d in old_domains]
+        for key in PREF_KEYS:
+            if defaults.objectForKey_(key) is None and (value := next((o[key] for o in olds if key in o), None)):
+                defaults.setObject_forKey_(value, key)
+        defaults.setBool_forKey_(True, "migrated")
+    return defaults
+
+
 class Controller(NSObject):
     def init(self):
         self = objc.super(Controller, self).init()
         if self is None:
             return None
-        self.defaults = NSUserDefaults.standardUserDefaults()
+        self.defaults = app_defaults()
         language = self.defaults.stringForKey_("language")
         self.language = language if language in LANGUAGES else system_language()
         self.speak = not self.defaults.boolForKey_("mute")

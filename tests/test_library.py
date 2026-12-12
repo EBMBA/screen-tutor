@@ -118,3 +118,26 @@ def test_settings_reach_the_engine():
     assert library.say_voices("fr", listing) == ["Thomas (Enhanced)", "Amélie", "Thomas (Français (France))"]
     assert library.say_voices("en", listing) == ["Albert"]
     assert library.installed(None) and library.installed("json") and not library.installed("no_such_module_xyz")
+
+
+def test_settings_move_to_the_apps_own_domain_once():
+    import uuid
+
+    from Foundation import NSUserDefaults
+
+    from screen_tutor.app import app_defaults
+
+    std = NSUserDefaults.standardUserDefaults()
+    new, empty, old = (f"io.github.ebmba.screen-tutor.test-{uuid.uuid4().hex}-{n}" for n in ("new", "empty", "old"))
+    std.setPersistentDomain_forName_({"language": "en", "tts": "say", "NSWindow Frame X": "1 2 3 4"}, old)
+    std.setPersistentDomain_forName_({"tts": "qwen"}, empty)
+    try:
+        d = app_defaults(new, (empty, old))
+        # each key from the first old domain that has it
+        assert d.stringForKey_("language") == "en" and d.stringForKey_("tts") == "qwen"
+        assert d.objectForKey_("NSWindow Frame X") is None  # only Screen Tutor's own keys
+        d.setObject_forKey_("fr", "language")
+        assert app_defaults(new, (empty, old)).stringForKey_("language") == "fr"  # not copied again
+    finally:
+        for name in (new, empty, old):
+            std.removePersistentDomainForName_(name)
