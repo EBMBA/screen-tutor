@@ -70,7 +70,7 @@ For people who never open a terminal: a window with three big buttons and the te
 scripts/make-app.sh --install
 ```
 
-This builds `Screen Tutor.app` from your checkout (after `uv sync --extra all`) and copies it to `/Applications`. Open it from Launchpad or the Dock; `uv run screen-tutor --app` opens the same window without building anything.
+This builds a self-contained `Screen Tutor.app` (about 1.3 GB): its own Python 3.12 and every dependency, at the versions of `uv.lock`, live inside the bundle, so it keeps working if the checkout moves or goes away. It needs [uv](https://docs.astral.sh/uv/) to build (it fetches a relocatable Python once), and copies the app to `/Applications`. Open it from Launchpad or the Dock. On the Mac, Claude Code (`claude`, signed in) is still required; the speech models download on first use. `scripts/make-app.sh --dev` builds a small app that runs the checkout's `.venv` instead, and `uv run screen-tutor --app` opens the same window without building anything.
 
 - **Ask for help**: starts the voice tutor; hold Right Option and ask about any software.
 - **Record a tutorial**: you have 5 seconds to switch to the software, then do the task as usual, holding Right Option to explain a step out loud. Come back to Screen Tutor (its Dock icon) and click **Finish recording**: Claude writes the tutorial (and a Claude skill) into the library.

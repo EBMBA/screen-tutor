@@ -20,7 +20,9 @@ from .tutorial import MAX_BYTES, Tutorial, parse
 HOME = Path(os.environ.get("SCREEN_TUTOR_HOME", Path.home() / "Documents" / "Screen Tutor"))
 TUTORIALS = HOME / "Tutorials"
 SKILLS = HOME / "Skills"
-EXAMPLES = Path(__file__).parent.parent / "tutorials"
+# installed: inside the package; from a checkout: the repository's tutorials folder
+EXAMPLES = next((p for p in (Path(__file__).parent / "examples", Path(__file__).parent.parent / "tutorials") if p.is_dir()),
+                Path(__file__).parent / "examples")
 
 
 @dataclass

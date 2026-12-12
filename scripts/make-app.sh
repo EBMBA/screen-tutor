@@ -1,16 +1,25 @@
 #!/bin/zsh
-# Builds "Screen Tutor.app": a double-clickable Mac app that opens the library window.
-# It runs this checkout's environment, so keep the folder where it is (or rebuild after moving it).
+# Builds "Screen Tutor.app", a Mac app that opens the library window.
 #
-#   scripts/make-app.sh            -> dist/Screen Tutor.app
-#   scripts/make-app.sh --install  -> also copies it to /Applications
+#   scripts/make-app.sh             -> dist/Screen Tutor.app, self-contained: its own Python 3.12 and every
+#                                      dependency (the versions of uv.lock) inside the bundle, ~1.2 GB
+#   scripts/make-app.sh --install   -> the same, then copied to /Applications
+#   scripts/make-app.sh --dev       -> a small app that runs this checkout's .venv instead (for development)
+#
+# Still needed on the Mac: Claude Code (the `claude` command, signed in). The speech models are
+# downloaded on first use, as with the command line.
 set -euo pipefail
 
 repo=${0:A:h:h}
 app="$repo/dist/Screen Tutor.app"
-python="$repo/.venv/bin/python"
-
-[[ -x $python ]] || { echo "Run 'uv sync' in $repo first." >&2; exit 1; }
+dev=false install=false
+for arg in "$@"; do
+  case $arg in
+    --dev) dev=true ;;
+    --install) install=true ;;
+    *) echo "unknown option $arg" >&2; exit 2 ;;
+  esac
+done
 
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
@@ -41,6 +50,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundleVersion</key><string>$version</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSArchitecturePriority</key><array><string>arm64</string></array>
   <key>LSApplicationCategoryType</key><string>public.app-category.education</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSMicrophoneUsageDescription</key>
@@ -51,18 +61,43 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
+if $dev; then
+  python="$repo/.venv/bin/python"
+  [[ -x $python ]] || { echo "Run 'uv sync --extra all' in $repo first." >&2; exit 1; }
+  launch_python="$python"
+  workdir="$repo"
+else
+  # A relocatable CPython (python-build-standalone, managed by uv), copied into the bundle
+  uv python install 3.12 >/dev/null
+  managed=$(uv python find 3.12 --managed-python)
+  home=${managed:A:h:h}
+  echo "Bundling Python from $home"
+  ditto "$home" "$app/Contents/Resources/python"
+  bundled="$app/Contents/Resources/python/bin/python3.12"
+  # The exact versions of uv.lock, then the app itself (not editable)
+  reqs=$(mktemp)
+  (cd "$repo" && uv export --frozen --no-dev --extra all --no-emit-project --no-hashes -o "$reqs" >/dev/null)
+  uv pip install --quiet --python "$bundled" --break-system-packages -r "$reqs"
+  uv pip install --quiet --python "$bundled" --break-system-packages --no-deps "$repo"
+  find "$app/Contents/Resources/python" -name "__pycache__" -prune -exec rm -rf {} +
+  "$bundled" -m compileall -q "$app/Contents/Resources/python/lib/python3.12/site-packages/screen_tutor"
+  launch_python='$here/Resources/python/bin/python3.12'
+  workdir='$HOME'
+fi
+
 # A login shell, so the app finds the claude command like Terminal does.
 cat > "$app/Contents/MacOS/screen-tutor" <<LAUNCHER
 #!/bin/zsh -l
-cd "$repo"
-exec "$python" -m screen_tutor.app
+here="\${0:A:h:h}"
+cd "$workdir"
+exec "$launch_python" -m screen_tutor.app
 LAUNCHER
 chmod +x "$app/Contents/MacOS/screen-tutor"
-codesign --force --sign - "$app" 2>/dev/null || true
+codesign --force --deep --sign - "$app" 2>/dev/null || codesign --force --sign - "$app"
 
-echo "Built $app"
-if [[ ${1:-} == --install ]]; then
+echo "Built $app ($(du -sh "$app" | cut -f1))"
+if $install; then
   rm -rf "/Applications/Screen Tutor.app"
-  cp -R "$app" /Applications/
+  ditto "$app" "/Applications/Screen Tutor.app"
   echo "Installed /Applications/Screen Tutor.app"
 fi

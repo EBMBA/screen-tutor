@@ -52,5 +52,8 @@ dev = [
 requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
+[tool.hatch.build.targets.wheel.force-include]
+"tutorials" = "screen_tutor/examples"  # the example tutorials a new library starts with
+
 [tool.hatch.build.targets.sdist]
-include = ["screen_tutor", "tests", "README.md", "LICENSE"]
+include = ["screen_tutor", "tests", "tutorials", "README.md", "LICENSE"]
