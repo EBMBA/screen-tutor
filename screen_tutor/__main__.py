@@ -64,6 +64,31 @@ def learn_icons(model: str | None) -> None:
     print(f"[atlas] {learned} icons learned for {app}; atlas total: {len(load_atlas(app))}")
 
 
+def cloud_client(language: str):
+    """The Screen Tutor Cloud client, signed in with the device token (environment, else Keychain)."""
+    from .cloud import TOKEN_KEY, CloudClient
+    from .library import get_key
+    return CloudClient(token=os.environ.get(TOKEN_KEY) or get_key(TOKEN_KEY) or None, language=language)
+
+
+def cloud_login(language: str) -> None:
+    """Device flow in the terminal: opens the browser, waits for the approval, keeps the token in the Keychain."""
+    from .cloud import TOKEN_KEY, CloudClient, CloudError
+    from .library import set_key
+    client = CloudClient(language=language)
+    try:
+        flow = client.start_login()
+        print(f"[cloud] code {flow['user_code']}: approve it in the browser ({flow['verification_uri_complete']})",
+              flush=True)
+        subprocess.run(["open", flow["verification_uri_complete"]], check=False)
+        got = client.wait_for_login(flow)
+    except CloudError as exc:
+        print(f"[cloud] {exc}", flush=True)
+        sys.exit(1)
+    set_key(TOKEN_KEY, got["token"])
+    print(f"[cloud] signed in to {got.get('org_name') or got['org_id']}", flush=True)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="screen-tutor")
     parser.add_argument("--hotkey", default=DEFAULT_HOTKEY, help=f"hold-to-talk key or combination (default: {DEFAULT_HOTKEY})")
@@ -95,6 +120,10 @@ def main() -> None:
                         help="with --record: write only the tutorial, not the Claude skill (SKILL.md)")
     parser.add_argument("--learn-icons", action="store_true",
                         help="learn the icon names of the frontmost app (hovers their tooltips)")
+    parser.add_argument("--brain", choices=("claude", "cloud"), default="claude",
+                        help="claude = your own Claude Code on this Mac (default); cloud = Screen Tutor Cloud")
+    parser.add_argument("--login", action="store_true",
+                        help="sign this Mac in to Screen Tutor Cloud (opens the browser), then exit")
     args = parser.parse_args()
     args.language = args.language or system_language()
     set_language(args.language)
@@ -104,6 +133,9 @@ def main() -> None:
         return
     if args.learn_icons:
         learn_icons(args.model)
+        return
+    if args.login:
+        cloud_login(args.language)
         return
     if args.record is not None:
         from .record import record_main
@@ -125,8 +157,13 @@ def main() -> None:
     threading.Thread(target=prepare_manuals, daemon=True).start()
     from .library import TUTORIALS
     library = Path(args.library).expanduser() if args.library else TUTORIALS
-    brain = ClaudeSessionBrain(model=args.model, manuals=CACHE, library=library,
-                               system_prompt=tutor_prompt(args.language))
+    if args.brain == "cloud":
+        from .cloud import CloudBrain
+        client = cloud_client(args.language)
+        brain = CloudBrain(client, model=args.model)
+    else:
+        brain = ClaudeSessionBrain(model=args.model, manuals=CACHE, library=library,
+                                   system_prompt=tutor_prompt(args.language))
     # A playable tutorial: its steps stay in Claude's context, with the step reached so far.
     course = {"tutorial": None, "step": 0, "started": False}
     if args.tutorial:
@@ -140,7 +177,10 @@ def main() -> None:
         print(f"[tutorial] \u201c{tut.title}\u201d" + (f" by {tut.author}" if tut.author else "")
               + f", {len(tut.steps)} steps")
     # Second session, no conversation: the zoomed look that places the circle precisely.
-    grounder = ClaudeSessionBrain(model=args.model, system_prompt=GROUND_PROMPT, max_turns=20)
+    if args.brain == "cloud":
+        grounder = CloudBrain(client, model=args.model, system_prompt=GROUND_PROMPT, remember=False)
+    else:
+        grounder = ClaudeSessionBrain(model=args.model, system_prompt=GROUND_PROMPT, max_turns=20)
     for session in (brain, grounder):
         threading.Thread(target=session.start, daemon=True).start()
     busy = threading.Lock()

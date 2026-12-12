@@ -151,8 +151,11 @@ def team_knowledge(app: str, folder: Path | None) -> str:
     return "Tutos de l'équipe (lis celui qui correspond à la question avec Read) :\n" + "\n".join(lines)
 
 
-def app_knowledge(app: str, library: Path | None = None) -> str:
-    """The app's hand-written profile, its real menu bar read live, and what the team recorded."""
+def app_knowledge(app: str, library: Path | None = None, manuals: bool = True) -> str:
+    """The app's hand-written profile, its real menu bar read live, and what the team recorded.
+
+    manuals=False when the model cannot read the local manual cache (Screen Tutor Cloud).
+    """
     parts = []
     if profile := profile_for(app):
         parts.append(profile)
@@ -163,12 +166,43 @@ def app_knowledge(app: str, library: Path | None = None) -> str:
     if menus:
         parts.append("Menus réels de la version installée (cite ces chemins exactement, "
                      "n'invente pas d'entrée de menu absente) :\n" + menus[:MAX_MENU_CHARS])
-    if (manual := manual_for(app)) and (CACHE / manual[0] / ".extracted.json").exists():
+    if manuals and (manual := manual_for(app)) and (CACHE / manual[0] / ".extracted.json").exists():
         parts.append(f"Manuel officiel de la version installée : dossier ./{manual[0]}/ "
                      "(un sous-dossier par chapitre, un fichier par section).")
     if team := team_knowledge(app, library):
         parts.append(team)
     return "\n\n".join(parts)
+
+
+def question_text(question: str, capture: Capture, icons=()) -> str:
+    """The text sent with the screenshot: its size, the app in front, the icons recognized, the question."""
+    text = f"[Capture {capture.width}x{capture.height} px, app au premier plan : {capture.frontmost_app}]\n"
+    if icons:
+        listed = " ; ".join(
+            f"{i.name} ({round(i.x * capture.width / capture.points_width)}, "
+            f"{round(i.y * capture.height / capture.points_height)})" for i in icons)
+        text += f"[Icônes reconnues à l'écran, en pixels de la capture : {listed}]\n"
+    return text + question
+
+
+def pointer_to_screen(capture: Capture, on_pointer: Callable[[Pointer | None], None]):
+    """Wraps on_pointer: the model points in capture pixels, the overlay wants screen points."""
+    def to_screen(pointer: Pointer | None) -> None:
+        if pointer:
+            x, y = capture.to_points(pointer.x, pointer.y)
+            pointer = Pointer(round(x), round(y), pointer.label, pointer.sure)
+        on_pointer(pointer)
+    return to_screen
+
+
+def refine(crop, near: Pointer, found: Pointer | None) -> Pointer | None:
+    """The zoomed look's answer, back in screen points; Disagreement if it picked another control."""
+    if found is None:
+        return None
+    x, y = crop.to_points(found.x, found.y)
+    if abs(x - near.x) > GROUND_MAX_SHIFT or abs(y - near.y) > GROUND_MAX_SHIFT:
+        raise Disagreement(Pointer(round(x), round(y), found.label))
+    return Pointer(round(x), round(y), near.label)
 
 
 def _image(path: Path) -> dict:
@@ -353,19 +387,8 @@ class ClaudeSessionBrain:
         icons: atlas icons recognized on this screen (screen points), named from the app's tooltips.
         """
         app = capture.frontmost_app
-        text = f"[Capture {capture.width}x{capture.height} px, app au premier plan : {app}]\n"
-        if icons:
-            listed = " ; ".join(
-                f"{i.name} ({round(i.x * capture.width / capture.points_width)}, "
-                f"{round(i.y * capture.height / capture.points_height)})" for i in icons)
-            text += f"[Icônes reconnues à l'écran, en pixels de la capture : {listed}]\n"
-        text += question
-
-        def to_screen(pointer: Pointer | None) -> None:
-            if pointer:
-                x, y = capture.to_points(pointer.x, pointer.y)
-                pointer = Pointer(round(x), round(y), pointer.label, pointer.sure)
-            on_pointer(pointer)
+        text = question_text(question, capture, icons)
+        to_screen = pointer_to_screen(capture, on_pointer)
 
         with self._lock:
             self._ensure_process()
@@ -408,13 +431,7 @@ class ClaudeSessionBrain:
             if self._turns >= self.max_turns:
                 # Recycle now, in the background, rather than on the next button's critical path.
                 threading.Thread(target=self.start, daemon=True).start()
-        if answer.pointer is None:
-            return None
-        x, y = crop.to_points(answer.pointer.x, answer.pointer.y)
-        if abs(x - near.x) > GROUND_MAX_SHIFT or abs(y - near.y) > GROUND_MAX_SHIFT:
-            # The zoom picked another control: the two looks disagree on what it is.
-            raise Disagreement(Pointer(round(x), round(y), answer.pointer.label))
-        return Pointer(round(x), round(y), near.label)
+        return refine(crop, near, answer.pointer)
 
     def _send(self, content: list, parser: _StreamParser, on_tool=None) -> Answer:
         message = {"type": "user", "message": {"role": "user", "content": content}}

@@ -81,6 +81,21 @@ This builds a self-contained `Screen Tutor.app` (about 1.3 GB): its own Python 3
 
 The library is the folder `~/Documents/Screen Tutor/Tutorials` (skills go to `~/Documents/Screen Tutor/Skills`): put it in a shared drive folder (iCloud, OneDrive, Google Drive…) by moving it and leaving a symlink, or set `SCREEN_TUTOR_HOME` to share the whole folder. The window shows what the tutor is doing in plain words, and stays in the menu bar and the Dock while you work in the other app. Grant Screen Recording, Accessibility and Microphone to **Screen Tutor** when macOS asks (if System Settings lists Python or your terminal instead, grant them there).
 
+## Screen Tutor Cloud (optional)
+
+By default the tutor runs on your own Claude Code (`claude`, signed in). Teams with a Screen Tutor
+Cloud subscription can use the hosted service instead: no `claude` needed on each Mac, the team's
+tutorials and sharing rules live on the service, and usage follows the organisation's plan.
+
+- In the app: **Settings → Brain → Screen Tutor Cloud**, then **Sign in…**. The browser opens; sign in
+  with your company account, pick the organisation and approve the code shown. The app keeps a device
+  token in the Keychain (`screen-tutor` / `SCREEN_TUTOR_CLOUD_TOKEN`); **Sign out** revokes it.
+- From the terminal: `screen-tutor --login`, then `screen-tutor --brain cloud`.
+- `SCREEN_TUTOR_CLOUD_URL` points to another instance (default `https://screen-tutor-api.emetral.fr`).
+
+Speech recognition and voice stay on the Mac in both modes. Recording a tutorial still writes it
+with the local Claude for now.
+
 ## Latency
 
 About **2 s** from releasing the key to the first sound (measured on an M1 Pro, `qwen` voice); the very first question after launch takes ~6 s.

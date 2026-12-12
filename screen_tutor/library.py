@@ -113,7 +113,7 @@ TTS_OPTIONS = [("qwen", "Qwen3-TTS", "mlx_audio", None), ("say", "macOS", None, 
 STT_OPTIONS = [("parakeet", "Parakeet", "parakeet_mlx", None), ("whisper", "Whisper", "mlx_whisper", None),
                ("voxtral", "Voxtral (Mistral)", "httpx", "MISTRAL_API_KEY"), ("none", "", None, None)]
 QWEN_VOICES = ["serena", "vivian", "ryan", "aiden", "eric", "dylan", "uncle_fu", "ono_anna", "sohee"]
-API_KEYS = ("ELEVENLABS_API_KEY", "MISTRAL_API_KEY")
+API_KEYS = ("ELEVENLABS_API_KEY", "MISTRAL_API_KEY", "SCREEN_TUTOR_CLOUD_TOKEN")
 KEYCHAIN_SERVICE = "screen-tutor"
 
 
@@ -177,7 +177,8 @@ MODELS = [(None, ""), ("fable", "Fable"), ("opus", "Opus"), ("sonnet", "Sonnet")
 
 def engine_command(mode: str, *, tutorial: Path | None = None, language: str = "fr", author: str = "",
                    mute: bool = False, model: str | None = None, tts: str | None = None, voice: str | None = None,
-                   stt: str | None = None, mic: str | None = None, extra: list[str] | None = None) -> list[str]:
+                   stt: str | None = None, mic: str | None = None, brain: str | None = None,
+                   extra: list[str] | None = None) -> list[str]:
     """The child process for a mode: help (free questions), play (a tutorial) or record."""
     cmd = [sys.executable, "-u", "-m", "screen_tutor", "--language", language]
     if mode == "play":
@@ -190,6 +191,8 @@ def engine_command(mode: str, *, tutorial: Path | None = None, language: str = "
         raise ValueError(f"unknown mode {mode}")
     if mute:
         cmd.append("--mute")
+    if brain == "cloud" and mode != "record":  # recording still writes with the local Claude for now
+        cmd += ["--brain", "cloud"]
     for flag, value in (("--model", model), ("--tts", tts), ("--voice", voice), ("--stt", stt), ("--mic", mic)):
         if value:
             cmd += [flag, value]

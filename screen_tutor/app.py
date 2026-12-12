@@ -66,7 +66,7 @@ from AppKit import (
 from Foundation import NSURL, NSFullUserName, NSIndexSet, NSMakeRect, NSMakeSize, NSObject, NSUserDefaults
 from PyObjCTools import AppHelper
 
-from . import library
+from . import cloud, library
 from .i18n import LANGUAGES, set_language, system_language, t
 
 ICON = Path(__file__).parent / "resources" / "icon.png"
@@ -160,6 +160,7 @@ class Controller(NSObject):
         self.settings_window = None
         model = self.defaults.stringForKey_("model")
         self.model = model if model in [m for m, _ in library.MODELS] else None
+        self.cloud_login_code = None  # shown in Settings while the browser sign-in is pending
         set_language(self.language)
         library.ensure_library()
         self.entries: list = []
@@ -467,7 +468,8 @@ class Controller(NSObject):
             return
         cmd = library.engine_command(mode, tutorial=tutorial, language=self.language, author=NSFullUserName() or "",
                                      mute=not self.speak, model=self.model, tts=self.setting("tts"),
-                                     voice=self.setting("voice"), stt=self.setting("stt"), mic=self.setting("mic"))
+                                     voice=self.setting("voice"), stt=self.setting("stt"), mic=self.setting("mic"),
+                                     brain=self.setting("brain"))
         self.engine.start(mode, cmd, library.engine_env())
         self.set_status(library.Status("…", "live"))
         NSApp.hide_(None)  # back to the software the person is learning
@@ -644,6 +646,23 @@ class Controller(NSObject):
         def section(title: str) -> None:
             rows.append((title, None, 0))
 
+        brain = self.setting("brain") or "claude"
+        section(t("ui_brain"))
+        self.brain_popup = self.popup([("claude", t("ui_brain_local"), True), ("cloud", t("ui_brain_cloud"), True)],
+                                      brain, "changeBrain:")
+        row(t("ui_engine"), self.brain_popup)
+        if brain == "cloud":
+            signed_in = bool(library.get_key(cloud.TOKEN_KEY))
+            if self.cloud_login_code:
+                title = t("ui_cloud_waiting", code=self.cloud_login_code)
+            elif signed_in:
+                title = t("ui_cloud_sign_out", org=self.setting("cloud_org") or "Screen Tutor Cloud")
+            else:
+                title = t("ui_cloud_sign_in")
+            self.cloud_button = button(title, self, "cloudAccount:")
+            self.cloud_button.setEnabled_(not self.cloud_login_code)
+            row(t("ui_cloud_account"), self.cloud_button, 30)
+
         section("Claude")
         self.model_popup = self.popup([(m, n or t("ui_model_default"), True) for m, n in library.MODELS], self.model,
                                       "changeModel:")
@@ -706,6 +725,41 @@ class Controller(NSObject):
         field.setTarget_(self)
         field.setAction_("changeKey:")
         return field
+
+    def changeBrain_(self, sender):
+        self.save("brain", sender.selectedItem().representedObject() or None)
+        self.build_settings()
+
+    def cloudAccount_(self, sender):
+        if library.get_key(cloud.TOKEN_KEY):
+            token = library.get_key(cloud.TOKEN_KEY)
+            threading.Thread(target=cloud.CloudClient(token=token, language=self.language).sign_out,
+                             daemon=True).start()
+            library.set_key(cloud.TOKEN_KEY, "")
+            self.save("cloud_org", None)
+            self.build_settings()
+            return
+        threading.Thread(target=self.cloud_sign_in, daemon=True).start()
+
+    @objc.python_method
+    def cloud_sign_in(self) -> None:
+        """Device flow: show the code, open the browser, wait for the approval, keep the token."""
+        client = cloud.CloudClient(language=self.language)
+        try:
+            flow = client.start_login()
+            self.cloud_login_code = flow["user_code"]
+            AppHelper.callAfter(self.build_settings)
+            AppHelper.callAfter(lambda: NSWorkspace.sharedWorkspace().openURL_(
+                NSURL.URLWithString_(flow["verification_uri_complete"])))
+            got = client.wait_for_login(flow)  # gives up when the code expires (10 min)
+            library.set_key(cloud.TOKEN_KEY, got["token"])
+            AppHelper.callAfter(self.save, "cloud_org", got.get("org_name") or got.get("org_id"))
+        except cloud.CloudError as exc:
+            if exc.code != "cancelled":
+                AppHelper.callAfter(self.set_status, library.Status(t("ui_cloud_failed", error=exc), "error"))
+        finally:
+            self.cloud_login_code = None
+            AppHelper.callAfter(self.build_settings)
 
     def changeModel_(self, sender):
         self.model = sender.selectedItem().representedObject() or None
