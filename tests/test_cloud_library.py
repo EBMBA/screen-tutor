@@ -160,3 +160,64 @@ def test_cloud_writer_asks_once_and_splits_the_two_files(monkeypatch):
 def test_signed_in_client_reads_the_token(monkeypatch):
     monkeypatch.setenv(cloud.TOKEN_KEY, "stdev_env")
     assert cloud.signed_in_client("en", timeout=600).token == "stdev_env"
+
+
+class Sharing(BaseHTTPRequestHandler):
+    access = {"owner_id": "user_2", "visibility": "org", "grants": []}
+    puts: list = []
+
+    def log_message(self, *args):
+        pass
+
+    def _send(self, status, body):
+        data = json.dumps(body).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if self.path == "/v1/directory":
+            return self._send(200, {"me": "user_2", "groups": [{"id": "g1", "name": "Compta"}],
+                                    "members": [{"user_id": "user_2", "name": "Claire"}]})
+        if self.path == "/v1/library/Secret%20paie.tutor.md/access":
+            return self._send(403, {"detail": "owner_or_admin_only"})
+        self._send(200, Sharing.access)
+
+    def do_PUT(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        Sharing.puts.append((self.path, body))
+        if any(g["id"] == "gone" for g in body["grants"]):
+            return self._send(400, {"detail": "unknown_group"})
+        self.send_response(204)
+        self.end_headers()
+
+
+@pytest.fixture
+def sharing():
+    Sharing.puts = []
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Sharing)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    yield CloudClient(f"http://127.0.0.1:{httpd.server_address[1]}", "stdev_ok")
+    httpd.shutdown()
+
+
+def test_the_mac_reads_and_changes_who_sees_a_tutorial(sharing):
+    assert sharing.directory()["groups"] == [{"id": "g1", "name": "Compta"}]
+    assert sharing.access("Factures.tutor.md")["visibility"] == "org"
+    sharing.set_access("Factures.tutor.md", "restricted", cloud.grants_from(["group:g1", "user:user_3", "group:g1", "x"]))
+    path, body = Sharing.puts[-1]
+    assert path == "/v1/library/Factures.tutor.md/access"
+    assert body == {"visibility": "restricted", "grants": [{"type": "group", "id": "g1"}, {"type": "user", "id": "user_3"}]}
+    sharing.set_access("Factures.tutor.md", "org", [{"type": "group", "id": "g1"}])
+    assert Sharing.puts[-1][1] == {"visibility": "org", "grants": []}  # the whole team: no list kept
+
+
+def test_sharing_refusals_are_explained(sharing):
+    with pytest.raises(CloudError) as exc:
+        sharing.access("Secret paie.tutor.md")
+    assert exc.value.code == "owner_or_admin_only" and "partager" in str(exc.value)
+    with pytest.raises(CloudError) as exc:
+        sharing.set_access("Factures.tutor.md", "restricted", [{"type": "group", "id": "gone"}])
+    assert exc.value.code == "unknown_group"

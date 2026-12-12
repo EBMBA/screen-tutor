@@ -59,7 +59,9 @@ MESSAGES = {
         "too_many_questions": "Trop de questions d'affilée : réessayez dans une minute.",
         "busy": "Le service est très sollicité : réessayez dans un instant.",
         "network": "Screen Tutor Cloud ne répond pas. Vérifiez la connexion internet.",
-        "owner_or_admin_only": "Seul l'auteur du tuto ou un administrateur peut le modifier ou le supprimer.",
+        "owner_or_admin_only": "Seul l'auteur du tuto ou un administrateur peut le modifier, le partager ou le supprimer.",
+        "unknown_group": "Ce groupe n'existe plus : rouvre le partage.",
+        "unknown_user": "Cette personne ne fait plus partie de l'organisation : rouvre le partage.",
     },
     "en": {
         "device_revoked": "This Mac is no longer signed in to Screen Tutor Cloud. Sign in again in Settings.",
@@ -72,7 +74,9 @@ MESSAGES = {
         "too_many_questions": "Too many questions in a row: try again in a minute.",
         "busy": "The service is busy: try again in a moment.",
         "network": "Screen Tutor Cloud is not answering. Check the internet connection.",
-        "owner_or_admin_only": "Only the tutorial's author or an administrator can change or delete it.",
+        "owner_or_admin_only": "Only the tutorial's author or an administrator can change, share or delete it.",
+        "unknown_group": "This group no longer exists: open sharing again.",
+        "unknown_user": "This person is no longer in the organisation: open sharing again.",
     },
 }
 
@@ -191,6 +195,20 @@ class CloudClient:
         with self._open("DELETE", self._tutorial_path(name)):
             pass
 
+    def directory(self) -> dict:
+        """Who a tutorial can be shared with: {"me", "groups": [{id, name}], "members": [{user_id, name}]}."""
+        return self._json("GET", "/v1/directory")
+
+    def access(self, name: str) -> dict:
+        """A tutorial's sharing: {"owner_id", "visibility": "org"|"restricted", "grants": [{type, id}]}.
+        Only its author or an admin may read it (CloudError owner_or_admin_only otherwise)."""
+        return self._json("GET", self._tutorial_path(name) + "/access")
+
+    def set_access(self, name: str, visibility: str, grants: list[dict]) -> None:
+        body = {"visibility": visibility, "grants": grants if visibility == "restricted" else []}
+        with self._open("PUT", self._tutorial_path(name) + "/access", body):
+            pass
+
     def publish(self, text: str, stem: str, attempts: int = 20) -> str:
         """Adds a new tutorial to the team library under a free name (stem, stem-2…); returns the name."""
         taken = {t["name"] for t in self.library()}
@@ -236,6 +254,16 @@ class CloudClient:
                 elif event.get("type") == "done":
                     return
         raise CloudError("network", 0, self.language)
+
+
+def grants_from(checked: list[str]) -> list[dict]:
+    """The sharing panel's ticked boxes ("group:<id>", "user:<id>") as API grants."""
+    out = []
+    for item in checked:
+        kind, _, ident = item.partition(":")
+        if kind in ("group", "user") and ident and {"type": kind, "id": ident} not in out:
+            out.append({"type": kind, "id": ident})
+    return out
 
 
 def signed_in_client(language: str, timeout: float = 180) -> CloudClient:

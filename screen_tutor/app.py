@@ -64,7 +64,7 @@ from AppKit import (
     NSWindowStyleMaskTitled,
     NSWorkspace,
 )
-from Foundation import NSURL, NSFullUserName, NSIndexSet, NSMakeRect, NSMakeSize, NSObject, NSUserDefaults
+from Foundation import NSURL, NSFullUserName, NSIndexSet, NSMakePoint, NSMakeRect, NSMakeSize, NSObject, NSUserDefaults
 from PyObjCTools import AppHelper
 
 from . import cloud, library
@@ -105,6 +105,56 @@ def button(title: str, target, action: str) -> NSButton:
     b = NSButton.buttonWithTitle_target_action_(title, target, action)
     b.setBezelStyle_(NSBezelStyleRounded)
     return b
+
+
+def sharing_view(people: dict, access: dict, target):
+    """The sharing panel's content: two choices (the whole team / some groups or people) and the list to tick."""
+    granted = {f"{g['type']}:{g['id']}" for g in access.get("grants", [])}
+    boxes: list[tuple[str, NSButton]] = []
+    rows: list = []  # (kind, value) top to bottom: ("head", text) or ("box", key, title)
+    if people.get("groups"):
+        rows.append(("head", t("ui_share_groups")))
+        rows += [("box", f"group:{g['id']}", g["name"]) for g in people["groups"]]
+    others = [m for m in people.get("members", []) if m["user_id"] != access.get("owner_id")]
+    if others:
+        rows.append(("head", t("ui_share_people")))
+        rows += [("box", f"user:{m['user_id']}", (m.get("name") or m["user_id"])
+                  + (f" ({t('ui_me')})" if m["user_id"] == people.get("me") else "")) for m in others]
+
+    width, list_height = 400, min(220, max(40, 24 * len(rows) + 8))
+    view = Flipped.alloc().initWithFrame_(NSMakeRect(0, 0, width, 64 + list_height))
+    everyone = NSButton.radioButtonWithTitle_target_action_(t("ui_share_everyone"), target, "shareMode:")
+    some = NSButton.radioButtonWithTitle_target_action_(t("ui_share_some"), target, "shareMode:")
+    everyone.setFrame_(NSMakeRect(0, 0, width, 22))
+    some.setFrame_(NSMakeRect(0, 26, width, 22))
+    restricted = access.get("visibility") == "restricted"
+    (some if restricted else everyone).setState_(1)
+    scroll = NSScrollView.alloc().initWithFrame_(NSMakeRect(18, 56, width - 18, list_height))
+    scroll.setHasVerticalScroller_(True)
+    scroll.setBorderType_(0)
+    scroll.setDrawsBackground_(False)
+    listing = Flipped.alloc().initWithFrame_(NSMakeRect(0, 0, width - 36, max(list_height, 24 * len(rows) + 8)))
+    y = 4
+    for row in rows:
+        if row[0] == "head":
+            label = text_label(row[1], 11, NSFontWeightSemibold, NSColor.secondaryLabelColor())
+            label.setFrame_(NSMakeRect(0, y + 4, width - 36, 16))
+            listing.addSubview_(label)
+        else:
+            box = NSButton.checkboxWithTitle_target_action_(row[2], None, None)
+            box.setFrame_(NSMakeRect(0, y, width - 36, 22))
+            box.setState_(1 if row[1] in granted else 0)
+            listing.addSubview_(box)
+            boxes.append((row[1], box))
+        y += 24
+    if not rows:
+        label = text_label(t("ui_share_nobody"), 12, NSFontWeightMedium, NSColor.secondaryLabelColor(), wrap=True)
+        label.setFrame_(NSMakeRect(0, 4, width - 36, 32))
+        listing.addSubview_(label)
+    scroll.setDocumentView_(listing)
+    for v in (everyone, some, scroll):
+        view.addSubview_(v)
+    return view, (everyone, some), boxes
 
 
 class Flipped(NSView):
@@ -566,10 +616,110 @@ class Controller(NSObject):
         self.reload(path)
 
     def share_(self, sender):
+        """With Screen Tutor Cloud: choose who in the team sees it (or publish it first); always: send a copy."""
+        entry = self.selected()
+        if not entry:
+            return
+        if not self.cloud_on():
+            self.send_copy(sender)
+            return
+        menu = NSMenu.alloc().init()
+        first = ("ui_share_team", "shareTeam:") if entry.team else ("ui_publish_team", "publishTeam:")
+        for key, action in (first, ("ui_send_copy", "sendCopy:")):
+            item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(t(key), action, "")
+            item.setTarget_(self)
+            menu.addItem_(item)
+        menu.popUpMenuPositioningItem_atLocation_inView_(None, NSMakePoint(0, sender.bounds().size.height + 4), sender)
+
+    def sendCopy_(self, sender):
+        self.send_copy(self.share_button)
+
+    @objc.python_method
+    def send_copy(self, anchor) -> None:
         entry = self.selected()
         if entry:
             picker = NSSharingServicePicker.alloc().initWithItems_([NSURL.fileURLWithPath_(str(entry.path))])
-            picker.showRelativeToRect_ofView_preferredEdge_(sender.bounds(), sender, NSMinYEdge)
+            picker.showRelativeToRect_ofView_preferredEdge_(anchor.bounds(), anchor, NSMinYEdge)
+
+    # ---- sharing with the team (Screen Tutor Cloud) ----
+
+    def shareTeam_(self, sender):
+        entry = self.selected()
+        if entry and entry.team:
+            self.set_status(library.Status(t("ui_share_loading"), "live"))
+            threading.Thread(target=self.load_sharing, args=(entry.cloud_name, entry.title), daemon=True).start()
+
+    def publishTeam_(self, sender):
+        entry = self.selected()
+        if not entry or entry.team:
+            return
+        self.set_status(library.Status(t("ui_publishing", title=entry.title), "live"))
+        threading.Thread(target=self.publish_now, args=(entry.path, entry.title), daemon=True).start()
+
+    @objc.python_method
+    def publish_now(self, path: Path, title: str) -> None:
+        """A tutorial of this Mac goes to the team library (under a free name), then its sharing opens."""
+        try:
+            client = cloud.signed_in_client(self.language)
+            name = client.publish(path.read_text(encoding="utf-8"), path.name.removesuffix(".tutor.md"))
+        except (cloud.CloudError, OSError) as exc:
+            AppHelper.callAfter(self.set_status, library.Status(str(exc), "error"))
+            return
+        AppHelper.callAfter(self.set_status, library.Status(t("ui_published", title=title), "done"))
+        self.sync_team_now()
+        self.load_sharing(name, title)
+
+    @objc.python_method
+    def load_sharing(self, name: str, title: str) -> None:
+        try:
+            client = cloud.signed_in_client(self.language)
+            people, access = client.directory(), client.access(name)
+        except cloud.CloudError as exc:
+            AppHelper.callAfter(self.set_status, library.Status(str(exc), "error"))
+            return
+        AppHelper.callAfter(self.show_sharing, (name, title, people, access))
+
+    @objc.python_method
+    def show_sharing(self, args):
+        name, title, people, access = args
+        self.show_status()
+        view, (everyone, some), boxes = sharing_view(people, access, self)
+        self.share_radios, self.share_boxes = (everyone, some), boxes
+        self.shareMode_(None)
+
+        alert = NSAlert.alloc().init()
+        alert.setMessageText_(t("ui_share_title", title=title))
+        alert.setInformativeText_(t("ui_share_text"))
+        alert.setAccessoryView_(view)
+        alert.addButtonWithTitle_(t("ui_share_save"))
+        alert.addButtonWithTitle_(t("ui_cancel"))
+        while alert.runModal() == NSAlertFirstButtonReturn:
+            checked = [key for key, box in boxes if box.state()]
+            if some.state() and not checked:
+                warn = NSAlert.alloc().init()
+                warn.setMessageText_(t("ui_share_pick"))
+                warn.runModal()
+                continue
+            visibility = "restricted" if some.state() else "org"
+            threading.Thread(target=self.save_sharing, args=(name, title, visibility, cloud.grants_from(checked)),
+                             daemon=True).start()
+            break
+        self.share_radios, self.share_boxes = (), []
+
+    def shareMode_(self, sender):
+        if len(getattr(self, "share_radios", ())) == 2:
+            some = self.share_radios[1].state() == 1
+            for _, box in self.share_boxes:
+                box.setEnabled_(some)
+
+    @objc.python_method
+    def save_sharing(self, name: str, title: str, visibility: str, grants: list[dict]) -> None:
+        try:
+            cloud.signed_in_client(self.language).set_access(name, visibility, grants)
+        except cloud.CloudError as exc:
+            AppHelper.callAfter(self.set_status, library.Status(str(exc), "error"))
+            return
+        AppHelper.callAfter(self.set_status, library.Status(t("ui_share_saved", title=title), "done"))
 
     def reveal_(self, sender):
         entry = self.selected()
